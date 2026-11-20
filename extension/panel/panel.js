@@ -10,7 +10,10 @@ import { explainerCandidates, latestMissingPiece, sourceSentenceId } from "../li
 const screens = {
   start: document.getElementById("screen-start"),
   map: document.getElementById("screen-map"),
+  after: document.getElementById("screen-after"),
 };
+const newSessionBtn = document.getElementById("new-session");
+const openReplayBtn = document.getElementById("open-replay");
 const questionInput = document.getElementById("question");
 const startBtn = document.getElementById("start");
 const titleEl = document.getElementById("question-title");
@@ -29,7 +32,6 @@ const typeInsteadBtn = document.getElementById("type-instead");
 const typedForm = document.getElementById("typed-form");
 const typedInput = document.getElementById("typed");
 const endBtn = document.getElementById("end");
-const explainersCard = document.getElementById("explainers");
 const explainerList = document.getElementById("explainer-list");
 const explainerStatus = document.getElementById("explainer-status");
 const explainerStage = document.getElementById("explainer-stage");
@@ -39,6 +41,7 @@ const TRACE_STEP_MS = 350;
 const FAIL_TEXT = "Couldn't reach Unfog. Try again.";
 
 let session = null;
+let ended = false;
 let map = null;
 
 function show(name) {
@@ -46,6 +49,7 @@ function show(name) {
 }
 
 function save() {
+  if (ended) return Promise.resolve();
   return chrome.storage.local.set({ session: toJSON(session) });
 }
 
@@ -400,10 +404,44 @@ function showExplainers() {
     explainerList.append(li);
   }
   setExplainerStatus(pieces.length ? "" : "Nothing to revise in 3D. Every piece you explained is green.");
-  explainersCard.hidden = false;
 }
 
-endBtn.addEventListener("click", showExplainers);
+function openReplay() {
+  chrome.tabs.create({ url: chrome.runtime.getURL("replay/replay.html") });
+}
+
+function showAfter() {
+  ended = true;
+  show("after");
+  showExplainers();
+}
+
+endBtn.addEventListener("click", async () => {
+  if (tutor?.recorder) {
+    clearInterval(tutor.timer);
+    micBtn.classList.remove("recording");
+    micBtn.textContent = "Record";
+    tutor.recorder.stop().catch(() => {});
+  }
+  tutorCard.hidden = true;
+  tutor = null;
+  await chrome.storage.local.set({ lastSession: toJSON(session) });
+  await chrome.storage.local.remove("session");
+  showAfter();
+  chrome.runtime.sendMessage({ type: "STOP" }).catch(() => {});
+  openReplay();
+});
+
+openReplayBtn.addEventListener("click", openReplay);
+
+newSessionBtn.addEventListener("click", () => {
+  session = null;
+  ended = false;
+  questionInput.value = "";
+  startBtn.disabled = true;
+  show("start");
+  questionInput.focus();
+});
 
 const resolved = new Set();
 
@@ -489,6 +527,10 @@ questionInput.addEventListener("keydown", (e) => {
 });
 
 startBtn.addEventListener("click", async () => {
+  ended = false;
+  resolved.clear();
+  directions = [];
+  directionsKey = "";
   session = createSession(questionInput.value.trim());
   session.terms = [];
   await save();
@@ -533,7 +575,7 @@ function scheduleSplit(record) {
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg.type === "MIC_READY" && tutor) setFeedback("Microphone ready. Press Record.");
-  if (!session) return;
+  if (!session || ended) return;
   if (msg.type === "CONFUSED") handleConfused(msg);
   if (msg.type === "PAGE_SENTENCES") enqueue(() => handleSentences(msg));
 });
@@ -543,12 +585,15 @@ retryBtn.addEventListener("click", () => {
   if (record) scheduleSplit(record);
 });
 
-const stored = await chrome.storage.local.get("session");
+const stored = await chrome.storage.local.get(["session", "lastSession"]);
 if (stored.session) {
   session = fromJSON(stored.session);
   session.terms ??= [];
   chrome.runtime.sendMessage({ type: "START" });
   openMap();
+} else if (stored.lastSession) {
+  session = fromJSON(stored.lastSession);
+  showAfter();
 } else {
   show("start");
 }

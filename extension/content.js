@@ -120,6 +120,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
     recording = true;
     sendSentences();
   }
+  if (msg.type === "STOP") recording = false;
   if (msg.type === "RESEND_SENTENCES") sendSentences();
   if (msg.type === "SHOW_SENTENCE") {
     import(chrome.runtime.getURL("lib/sentences.js"))

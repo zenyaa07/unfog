@@ -99,6 +99,7 @@ function webglAvailable() {
 
 export function createMap(canvas, opts = {}) {
   const compact = !!opts.compact;
+  const drift = opts.drift !== false;
   if (!webglAvailable()) throw new Error("WebGL unavailable");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   injectCss();
@@ -374,6 +375,18 @@ export function createMap(canvas, opts = {}) {
     flight = { at: performance.now(), ms: reduced ? 0 : durationMs, curve: new THREE.CatmullRomCurve3(pts) };
   }
 
+  function glideTo(from, target, ms) {
+    pinned = "glide";
+    flight = {
+      at: performance.now(),
+      ms: reduced ? 0 : ms,
+      fromPos: camera.position.clone(),
+      toPos: new THREE.Vector3(...from),
+      fromTarget: controls.target.clone(),
+      toTarget: new THREE.Vector3(...target),
+    };
+  }
+
   let frames = 0;
   let windowStart = performance.now();
   let windowsSeen = 0;
@@ -403,7 +416,7 @@ export function createMap(canvas, opts = {}) {
     }
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
-    if (!reduced && !flight && !pinned) root.rotation.y += DRIFT_RAD_PER_S * dt;
+    if (drift && !reduced && !flight && !pinned) root.rotation.y += DRIFT_RAD_PER_S * dt;
     stars.rotation.y += reduced ? 0 : DRIFT_RAD_PER_S * 0.3 * dt;
     for (const node of nodes.values()) stepNode(node, now);
     stepFlight(now);
@@ -441,5 +454,5 @@ export function createMap(canvas, opts = {}) {
     overlay.remove();
   }
 
-  return { update, flyTo, setCameraPath, dispose };
+  return { update, flyTo, setCameraPath, glideTo, dispose };
 }

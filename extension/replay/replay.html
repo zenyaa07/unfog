@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unfog Replay</title>
+  <link rel="stylesheet" href="replay.css">
+</head>
+<body>
+  <div id="stage" class="stage">
+    <canvas id="map" aria-label="3D replay of your session"></canvas>
+  </div>
+
+  <section id="intro" class="glass center card">
+    <p class="eyebrow">Your session</p>
+    <h1 id="question">Loading your session</h1>
+    <p id="status" class="muted" aria-live="polite"></p>
+    <button id="play" class="btn" type="button" hidden>Play your session</button>
+  </section>
+
+  <p id="caption" class="glass caption" aria-live="polite" hidden>
+    <span id="caption-title" class="caption-title"></span>
+    <span id="caption-sub" class="caption-sub"></span>
+  </p>
+
+  <div id="progress" class="progress" hidden><span id="progress-bar"></span></div>
+
+  <section id="end-card" class="glass center card end-card" hidden>
+    <h2>Today I Learnt</h2>
+    <div id="til-root"></div>
+  </section>
+
+  <script type="module" src="replay.js"></script>
+</body>
+</html>

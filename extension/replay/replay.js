@@ -1,0 +1,164 @@
+import { createMap } from "../lib/map3d.js";
+import { layoutPositions } from "../lib/layout.js";
+import { getAudio } from "../lib/audiostore.js";
+import { buildPath, replaySnapshots, TOTAL_MS } from "../lib/camera_path.js";
+
+const stage = document.getElementById("stage");
+const canvas = document.getElementById("map");
+const intro = document.getElementById("intro");
+const questionEl = document.getElementById("question");
+const statusEl = document.getElementById("status");
+const playBtn = document.getElementById("play");
+const caption = document.getElementById("caption");
+const captionTitle = document.getElementById("caption-title");
+const captionSub = document.getElementById("caption-sub");
+const progress = document.getElementById("progress");
+const progressBar = document.getElementById("progress-bar");
+const endCard = document.getElementById("end-card");
+
+const GLIDE_MAX_MS = 2200;
+const OUTRO_MS = 2600;
+const OVERVIEW = { from: [0, 13, 21], target: [0, 0, 0] };
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const clip = (text, n) => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
+
+async function loadSession() {
+  if (new URLSearchParams(location.search).get("demo") === "1") {
+    const res = await fetch("./demo_session.json").catch(() => null);
+    if (!res?.ok) return { error: "The demo session isn't available right now." };
+    const session = await res.json().catch(() => null);
+    return session ? { session } : { error: "The demo session couldn't be read." };
+  }
+  const stored = await globalThis.chrome?.storage?.local.get("lastSession").catch(() => null);
+  if (!stored?.lastSession) return { error: "No session to replay yet. Press End in the Unfog panel to see it here." };
+  return { session: stored.lastSession };
+}
+
+async function audioDuration(blob) {
+  const ctx = new OfflineAudioContext(1, 1, 44100);
+  const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+  return buf.duration * 1000;
+}
+
+async function loadAudio(session) {
+  const clips = new Map();
+  const keys = session.events
+    .filter((e) => e.type === "state_changed" && e.payload?.to === "green")
+    .map((e) => e.payload.evidence?.audioKey)
+    .filter(Boolean);
+  await Promise.all(
+    keys.map(async (key) => {
+      const blob = await getAudio(key).catch(() => null);
+      if (!(blob instanceof Blob)) return;
+      const ms = await audioDuration(blob).catch(() => undefined);
+      clips.set(key, { url: URL.createObjectURL(blob), ms });
+    }),
+  );
+  return clips;
+}
+
+function describe(event, snap) {
+  const p = event.payload;
+  const piece = (id) => snap.pieces.find((x) => x.id === id);
+  if (event.type === "pieces_added") {
+    const term = snap.terms.find((t) => t.id === p.termId)?.term || "A term";
+    const n = p.pieceIds.length;
+    return { title: `"${term}"`, sub: `split into ${n} piece${n === 1 ? "" : "s"} you didn't get yet` };
+  }
+  if (event.type === "source_added") return { title: `"${clip(p.text, 110)}"`, sub: "Found on the page" };
+  if (event.type === "branch_added") return { title: p.title, sub: "You followed a new branch" };
+  if (event.type === "state_changed" && p.to === "yellow") return { title: piece(p.pieceId)?.label ?? "", sub: "The page explains it" };
+  if (event.type === "state_changed" && p.to === "green") return { title: piece(p.pieceId)?.label ?? "", sub: "You explained it", voice: true };
+  return null;
+}
+
+function setCaption(text) {
+  if (!text) return;
+  caption.classList.add("swap");
+  setTimeout(() => {
+    captionTitle.textContent = text.title;
+    captionSub.textContent = text.sub;
+    caption.classList.toggle("voice", !!text.voice);
+    caption.hidden = false;
+    caption.classList.remove("swap");
+  }, reduced ? 0 : 180);
+}
+
+function blink() {
+  stage.classList.add("blink");
+  requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove("blink")));
+}
+
+let voice = null;
+function stopVoice() {
+  voice?.pause();
+  voice = null;
+}
+
+async function play(session, map, clips) {
+  const snaps = replaySnapshots(session);
+  const audioMs = Object.fromEntries([...clips].map(([k, v]) => [k, v.ms]));
+  const path = buildPath(session, (i) => layoutPositions(snaps[i]), { audioMs });
+
+  progress.hidden = false;
+  progressBar.style.transition = `transform ${TOTAL_MS}ms linear`;
+  requestAnimationFrame(() => (progressBar.style.transform = "scaleX(1)"));
+
+  const start = performance.now();
+  for (const [i, k] of path.entries()) {
+    const lag = start + k.t - performance.now();
+    if (lag > 0) await wait(lag);
+    stopVoice();
+    map.update(snaps[i]);
+    if (reduced) blink();
+    map.glideTo(k.from, k.target, Math.min(k.dur * 0.85, GLIDE_MAX_MS));
+    setCaption(describe(k.event, snaps[i]));
+    const clipFor = clips.get(k.event.payload?.evidence?.audioKey);
+    if (k.event.payload?.to === "green" && clipFor) {
+      voice = new Audio(clipFor.url);
+      voice.play().catch(() => {});
+    }
+  }
+  const last = path.at(-1);
+  if (last) await wait(Math.max(0, start + last.t + last.dur - performance.now()));
+  stopVoice();
+  caption.hidden = true;
+  progress.hidden = true;
+  map.glideTo(OVERVIEW.from, OVERVIEW.target, OUTRO_MS);
+  await wait(reduced ? 0 : OUTRO_MS);
+  stage.classList.add("dim");
+  endCard.hidden = false;
+}
+
+const { session, error } = await loadSession();
+if (error) {
+  questionEl.textContent = "Nothing to replay";
+  statusEl.textContent = error;
+} else {
+  questionEl.textContent = session.question || "Your session";
+  let map = null;
+  try {
+    map = createMap(canvas, { compact: false, drift: false });
+  } catch {
+    statusEl.textContent = "3D isn't available in this browser.";
+  }
+  if (map) {
+    map.glideTo(OVERVIEW.from, OVERVIEW.target, 0);
+    const clips = await loadAudio(session).catch(() => new Map());
+    if (!session.events?.length) {
+      statusEl.textContent = "This session has no steps to replay yet.";
+    } else {
+      playBtn.hidden = false;
+      playBtn.focus();
+      playBtn.addEventListener(
+        "click",
+        () => {
+          intro.hidden = true;
+          play(session, map, clips);
+        },
+        { once: true },
+      );
+    }
+  }
+}

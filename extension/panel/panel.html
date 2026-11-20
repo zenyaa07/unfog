@@ -39,16 +39,25 @@
         <button class="btn" type="submit">Send</button>
       </form>
     </section>
-    <section id="explainers" class="glass card explainers" hidden>
-      <h2>Revise in 3D</h2>
-      <ul id="explainer-list" class="explainer-list"></ul>
-      <p id="explainer-status" class="tutor-feedback" aria-live="polite" hidden></p>
-    </section>
-    <div id="explainer-stage" class="explainer-stage" hidden></div>
     <div id="directions" class="directions" role="group" aria-label="Suggested directions" hidden></div>
     <p id="trace" class="glass trace" aria-live="polite">Waiting for your first selection</p>
     <button id="retry" class="btn" type="button" hidden>Retry</button>
   </main>
+
+  <main id="screen-after" class="screen" hidden>
+    <section class="glass card">
+      <h1>Session ended</h1>
+      <button id="open-replay" class="link" type="button">Watch your 3D replay</button>
+      <button id="new-session" class="btn" type="button">New session</button>
+    </section>
+    <section id="explainers" class="glass card explainers">
+      <h2>Revise in 3D</h2>
+      <ul id="explainer-list" class="explainer-list"></ul>
+      <p id="explainer-status" class="tutor-feedback" aria-live="polite" hidden></p>
+    </section>
+  </main>
+
+  <div id="explainer-stage" class="explainer-stage" hidden></div>
 
   <script type="module" src="panel.js"></script>
 </body>
