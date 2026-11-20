@@ -3,7 +3,9 @@ import { post } from "../lib/api.js";
 import { createMap } from "../lib/map3d.js";
 import { record, micStatus, blobToBase64 } from "../lib/recorder.js";
 import { saveAudio } from "../lib/audiostore.js";
-import { startTutor, nextTutorStep, shouldResendWithTranscript } from "../lib/tutor.js";
+import { startTutor, nextTutorStep, shouldResendWithTranscript, MAX_FOLLOW_UPS } from "../lib/tutor.js";
+import { playExplainer } from "../lib/explainer3d.js";
+import { explainerCandidates, sourceSentenceId } from "../lib/explainer_timeline.js";
 
 const screens = {
   start: document.getElementById("screen-start"),
@@ -26,6 +28,11 @@ const micBtn = document.getElementById("mic");
 const typeInsteadBtn = document.getElementById("type-instead");
 const typedForm = document.getElementById("typed-form");
 const typedInput = document.getElementById("typed");
+const endBtn = document.getElementById("end");
+const explainersCard = document.getElementById("explainers");
+const explainerList = document.getElementById("explainer-list");
+const explainerStatus = document.getElementById("explainer-status");
+const explainerStage = document.getElementById("explainer-stage");
 const typedSendBtn = typedForm.querySelector("button[type=submit]");
 
 const TRACE_STEP_MS = 350;
@@ -313,7 +320,12 @@ async function grade(input, spoken, blob) {
   if (tutor.step.action === "green") {
     const audioKey = blob ? `audio-${piece.id}-${Date.now()}` : undefined;
     if (blob) await saveAudio(audioKey, blob).catch(() => {});
-    setState(session, piece.id, "green", { verdict: "understood", audioKey, transcript: data.transcript });
+    setState(session, piece.id, "green", {
+      verdict: "understood",
+      audioKey,
+      transcript: data.transcript,
+      followUpsUsed: MAX_FOLLOW_UPS - tutor.step.followUpsLeft,
+    });
     await save();
     renderTerms();
     showAnswerControls(false);
@@ -333,6 +345,57 @@ async function grade(input, spoken, blob) {
   setFeedback(data.provider === "rules" ? "Offline mode. Come back to this one" : "Come back to this one");
   tutor = null;
 }
+
+function setExplainerStatus(text) {
+  explainerStatus.hidden = !text;
+  explainerStatus.textContent = text;
+}
+
+let explainerBusy = false;
+
+async function watchExplainer(piece) {
+  if (explainerBusy) return;
+  const source = session.sources.find((x) => x.id === sourceSentenceId(piece));
+  if (!source) return;
+  explainerBusy = true;
+  explainerList.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  setExplainerStatus("Building your explainer");
+  try {
+    const script = await post("/explainer", { pieceLabel: piece.label, sourceSentence: source.text });
+    setExplainerStatus(script.provider === "rules" ? "Offline mode. Showing a simple card." : "");
+    const stageCanvas = document.createElement("canvas");
+    explainerStage.replaceChildren(stageCanvas);
+    explainerStage.hidden = false;
+    await playExplainer(stageCanvas, script);
+  } catch (err) {
+    setExplainerStatus(err.message === "WebGL unavailable" ? "3D isn't available in this browser." : FAIL_TEXT);
+  } finally {
+    explainerStage.hidden = true;
+    explainerBusy = false;
+    explainerList.querySelectorAll("button").forEach((b) => (b.disabled = false));
+  }
+}
+
+function showExplainers() {
+  explainerList.replaceChildren();
+  const pieces = explainerCandidates(session.pieces);
+  for (const piece of pieces) {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = piece.label;
+    const watch = document.createElement("button");
+    watch.type = "button";
+    watch.className = "btn";
+    watch.textContent = "Watch";
+    watch.addEventListener("click", () => watchExplainer(piece));
+    li.append(name, watch);
+    explainerList.append(li);
+  }
+  setExplainerStatus(pieces.length ? "" : "Nothing to revise in 3D. Every piece you explained is green.");
+  explainersCard.hidden = false;
+}
+
+endBtn.addEventListener("click", showExplainers);
 
 const resolved = new Set();
 

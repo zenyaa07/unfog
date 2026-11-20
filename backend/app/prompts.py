@@ -58,3 +58,26 @@ def tutor_prompt(
         '{"transcript": str, "verdict": "understood" | "partly" | "not_yet", '
         '"missing_piece": str, "hesitation_noticed": str, "follow_up_question": str}'
     )
+
+
+def explainer_prompt(piece_label: str, source_sentence: str, missing_piece: str = "") -> str:
+    missing = f"The student still missed this part: {missing_piece}\n" if missing_piece else ""
+    return (
+        "You write a short 3D revision explainer for a first-year student.\n"
+        f"The idea: {piece_label}\n"
+        f'Source sentence: "{source_sentence}"\n'
+        f"{missing}"
+        "Invent one simple physical metaphor for the idea (for example, chain links for a hash "
+        "chain) and show it as a scene script of 3 to 5 steps. Each step has a caption of at most "
+        "90 characters in plain English, new actors that appear, and moves of existing actors.\n"
+        "Rules: at most 8 actors in total across all steps, each with a unique id. Shapes: "
+        '"box", "sphere", "chain_link", "arrow". Colours: "red", "amber", "green", "blue". '
+        "Every position is [x, y, z] with each number between -5 and 5. A move is "
+        '{"actorId", "to": [x, y, z], "ms": at most 1500} and may only use an actor id that '
+        "appeared in this or an earlier step. Make the last step show the answer to what the "
+        "source sentence says.\n"
+        "Return JSON only:\n"
+        '{"title": str, "steps": [{"caption": str, "actors": [{"id": str, "shape": str, '
+        '"color": str, "position": [x, y, z]}], "moves": [{"actorId": str, "to": [x, y, z], '
+        '"ms": int}]}]}'
+    )
