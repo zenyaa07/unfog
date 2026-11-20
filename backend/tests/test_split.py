@@ -51,7 +51,7 @@ def test_split_rules_fallback(monkeypatch):
     assert 1 <= len(data["pieces"]) <= 3
     assert all(p["label"].startswith("What is ") and len(p["label"]) <= 40 for p in data["pieces"])
     assert any("local rules" in line for line in data["trace"])
-    assert sum("no usable answer" in line for line in data["trace"]) == 2
+    assert "AI models unavailable, used local rules" in data["trace"]
 
 
 def test_split_rules_fallback_minimum_one_piece(monkeypatch):
@@ -70,5 +70,5 @@ def test_split_groq_trace_mentions_gemini_failure(monkeypatch):
 
     monkeypatch.setattr(split_route, "complete_json", fake)
     trace = client.post("/split", json=BODY).json()["trace"]
-    assert any("no usable answer" in line for line in trace)
+    assert any(line.startswith("Gemini unavailable, switched to") for line in trace)
     assert any("for sub-ideas" in line for line in trace)

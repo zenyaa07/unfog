@@ -41,8 +41,10 @@ function renderTerms() {
       return li;
     }),
   );
-  retryBtn.hidden = !session.terms.some(unsplit);
+  retryBtn.hidden = !session.terms.some((t) => unsplit(t) && !pending.has(t.id));
 }
+
+const pending = new Set();
 
 function unsplit(record) {
   return !session.pieces.some((p) => p.termId === record.id);
@@ -59,13 +61,11 @@ async function playTrace(lines) {
 
 async function splitTerm(record) {
   traceEl.textContent = `Splitting "${record.term}"`;
-  retryBtn.hidden = true;
   let data;
   try {
     data = await post("/split", { term: record.term, context: record.context ?? "", question: session.question });
   } catch {
     traceEl.textContent = FAIL_TEXT;
-    retryBtn.hidden = false;
     return;
   }
   await playTrace(data.trace);
@@ -114,7 +114,21 @@ async function handleConfused(msg) {
   session.terms.push(record);
   await save();
   renderTerms();
-  await enqueue(() => splitTerm(record));
+  scheduleSplit(record);
+}
+
+function scheduleSplit(record) {
+  if (pending.has(record.id)) return;
+  pending.add(record.id);
+  renderTerms();
+  return enqueue(async () => {
+    try {
+      await splitTerm(record);
+    } finally {
+      pending.delete(record.id);
+      renderTerms();
+    }
+  });
 }
 
 chrome.runtime.onMessage.addListener((msg) => {
@@ -123,8 +137,8 @@ chrome.runtime.onMessage.addListener((msg) => {
 });
 
 retryBtn.addEventListener("click", () => {
-  const record = session.terms.find(unsplit);
-  if (record) enqueue(() => splitTerm(record));
+  const record = session.terms.find((t) => unsplit(t) && !pending.has(t.id));
+  if (record) scheduleSplit(record);
 });
 
 const stored = await chrome.storage.local.get("session");
