@@ -1,0 +1,24 @@
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DIST = ROOT / "web" / "dist"
+SHARED = ["lib", "vendor", "fonts"]
+OWN = ["index.html", "style.css", "demo.js", "demo_session.js", "demo_session.json"]
+
+
+def build() -> Path:
+    if DIST.exists():
+        shutil.rmtree(DIST)
+    DIST.mkdir(parents=True)
+    for name in SHARED:
+        shutil.copytree(ROOT / "extension" / name, DIST / name)
+    for name in OWN:
+        src = ROOT / "web" / name
+        if src.exists():
+            shutil.copy2(src, DIST / name)
+    return DIST
+
+
+if __name__ == "__main__":
+    print(f"built {build()}")

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unfog Demo</title>
+  <meta name="description" content="A read-only replay of a real Unfog study session: the 3D map, the replay and the Today I Learnt card.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="head">
+      <p class="eyebrow">Unfog</p>
+      <h1 id="question">Loading the demo</h1>
+      <p id="banner" class="banner" hidden>Recorded session, real outputs</p>
+    </header>
+
+    <section id="empty" class="glass card" hidden>
+      <h2>No recorded session yet</h2>
+      <p id="empty-text" class="muted">The demo replays a real session recorded with the extension. None has been added to this site yet.</p>
+    </section>
+
+    <div id="content" hidden>
+      <section class="map-wrap glass" aria-label="3D map of the session">
+        <canvas id="map"></canvas>
+      </section>
+
+      <section class="glass card controls">
+        <p id="caption" class="caption" aria-live="polite">Press play to watch the session unfold.</p>
+        <div class="bar" aria-hidden="true"><span id="progress-bar"></span></div>
+        <button id="play" class="btn" type="button">Play the session</button>
+        <p id="status" class="muted" aria-live="polite"></p>
+      </section>
+
+      <section class="glass card">
+        <h2>Pieces</h2>
+        <ul id="pieces" class="pieces"></ul>
+      </section>
+
+      <section class="glass card">
+        <h2>Today I Learnt</h2>
+        <div id="til-root"></div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="demo.js"></script>
+</body>
+</html>

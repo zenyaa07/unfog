@@ -2,7 +2,8 @@ import { createSession, addPieces, addSource, addBranch, setState, reddest, toJS
 import { post } from "../lib/api.js";
 import { createMap } from "../lib/map3d.js";
 import { record, micStatus, blobToBase64 } from "../lib/recorder.js";
-import { saveAudio } from "../lib/audiostore.js";
+import { saveAudio, getAudio } from "../lib/audiostore.js";
+import { buildDemoBundle } from "../lib/demo_export.js";
 import { startTutor, nextTutorStep, shouldResendWithTranscript, MAX_FOLLOW_UPS } from "../lib/tutor.js";
 import { playExplainer } from "../lib/explainer3d.js";
 import { explainerCandidates, latestMissingPiece, sourceSentenceId } from "../lib/explainer_timeline.js";
@@ -14,6 +15,7 @@ const screens = {
 };
 const newSessionBtn = document.getElementById("new-session");
 const openReplayBtn = document.getElementById("open-replay");
+const downloadDemoBtn = document.getElementById("download-demo");
 const questionInput = document.getElementById("question");
 const startBtn = document.getElementById("start");
 const titleEl = document.getElementById("question-title");
@@ -433,6 +435,18 @@ endBtn.addEventListener("click", async () => {
 });
 
 openReplayBtn.addEventListener("click", openReplay);
+
+downloadDemoBtn.addEventListener("click", async () => {
+  const { lastSession } = await chrome.storage.local.get("lastSession");
+  if (!lastSession) return;
+  const bundle = await buildDemoBundle(lastSession, getAudio, blobToBase64);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(bundle)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "demo_session.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+});
 
 newSessionBtn.addEventListener("click", () => {
   session = null;

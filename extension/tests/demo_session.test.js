@@ -1,0 +1,51 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parseDemoBundle, loadDemoBundle } from "../../web/demo_session.js";
+import { greenAudioKeys, buildDemoBundle } from "../lib/demo_export.js";
+
+const base = {
+  question: "How does a blockchain work?",
+  pieces: [{ id: "p1" }],
+  sources: [],
+  events: [
+    { t: 0, type: "state_changed", payload: { pieceId: "p1", to: "yellow", evidence: {} } },
+    { t: 5, type: "state_changed", payload: { pieceId: "p1", to: "green", evidence: { audioKey: "a1" } } },
+    { t: 9, type: "state_changed", payload: { pieceId: "p2", to: "green", evidence: { audioKey: "a1" } } },
+  ],
+};
+
+test("parseDemoBundle splits audio from the session and keeps data urls only", () => {
+  const out = parseDemoBundle({ ...base, audio: { a1: "data:audio/webm;codecs=opus;base64,AAAA", bad: "https://evil.test/x.mp3", worse: 5 } });
+  assert.deepEqual(Object.keys(out.audio), ["a1"]);
+  assert.equal(out.session.audio, undefined);
+  assert.equal(out.session.question, base.question);
+});
+
+test("parseDemoBundle works without audio", () => {
+  assert.deepEqual(parseDemoBundle(base).audio, {});
+});
+
+test("parseDemoBundle rejects malformed input with a readable error", () => {
+  for (const raw of [null, [], "x", { ...base, question: " " }, { ...base, pieces: undefined }, { ...base, events: [] }]) {
+    assert.equal(typeof parseDemoBundle(raw).error, "string");
+  }
+});
+
+test("loadDemoBundle reports a missing file calmly", async () => {
+  assert.deepEqual(await loadDemoBundle(async () => ({ ok: false }), "x"), { missing: true });
+  assert.deepEqual(await loadDemoBundle(async () => { throw new Error("offline"); }, "x"), { missing: true });
+  const bad = await loadDemoBundle(async () => ({ ok: true, json: async () => { throw new Error("bad json"); } }), "x");
+  assert.equal(typeof bad.error, "string");
+});
+
+test("greenAudioKeys lists each green audio key once", () => {
+  assert.deepEqual(greenAudioKeys(base), ["a1"]);
+});
+
+test("buildDemoBundle embeds stored audio as data urls and skips missing clips", async () => {
+  const session = { ...base, events: [...base.events, { t: 12, type: "state_changed", payload: { pieceId: "p3", to: "green", evidence: { audioKey: "gone" } } }] };
+  const store = { a1: new Blob(["xyz"], { type: "audio/webm" }) };
+  const out = await buildDemoBundle(session, async (k) => store[k], async () => "QUJD");
+  assert.deepEqual(out.audio, { a1: "data:audio/webm;base64,QUJD" });
+  assert.equal(out.question, base.question);
+});
