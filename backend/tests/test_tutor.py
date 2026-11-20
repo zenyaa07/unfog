@@ -89,3 +89,19 @@ def test_tutor_rules_never_green(monkeypatch):
 def test_tutor_rules_label_cannot_return_understood(monkeypatch):
     monkeypatch.setattr(tutor_route, "complete_json", fake_grader("understood", "rules", []))
     assert client.post("/tutor", json={**BASE, "transcript": "x"}).json()["verdict"] == "partly"
+
+
+def test_tutor_follow_up_context_reaches_prompt(monkeypatch):
+    seen: list = []
+    monkeypatch.setattr(tutor_route, "complete_json", fake_grader("understood", "gemini", seen))
+    body = {
+        **BASE,
+        "transcript": "the next block breaks",
+        "previousAnswers": ["a hash is a fingerprint"],
+        "followUpQuestion": "What happens to the next block?",
+    }
+    client.post("/tutor", json=body)
+    prompt = seen[0]["prompt"]
+    assert "a hash is a fingerprint" in prompt and "What happens to the next block?" in prompt
+    assert "combined understanding across all answers" in prompt
+    assert client.post("/tutor", json={**body, "previousAnswers": ["a", "b", "c"]}).status_code == 422

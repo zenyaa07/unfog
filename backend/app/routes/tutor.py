@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
@@ -20,6 +20,8 @@ class TutorRequest(BaseModel):
     audioB64: str | None = Field(default=None, max_length=MAX_AUDIO_B64)
     audioMime: str = Field(default="audio/webm", pattern=r"^audio/[\w.+-]+(;\s*codecs=[\w.+-]+)?$")
     transcript: str | None = Field(default=None, max_length=2000)
+    previousAnswers: list[Annotated[str, Field(max_length=2000)]] = Field(default=[], max_length=2)
+    followUpQuestion: str = Field(default="", max_length=300)
 
     @model_validator(mode="after")
     def needs_input(self) -> "TutorRequest":
@@ -57,7 +59,9 @@ async def grade(req: TutorRequest) -> tuple[Grade, str]:
         )
 
     audio = None if transcript else req.audioB64
-    prompt = tutor_prompt(req.pieceLabel, req.sourceSentence, transcript)
+    prompt = tutor_prompt(
+        req.pieceLabel, req.sourceSentence, transcript, req.previousAnswers, req.followUpQuestion
+    )
     result, provider = await complete_json(prompt, Grade, offline, audio_b64=audio, audio_mime=req.audioMime)
     if provider == "rules":
         result = offline()

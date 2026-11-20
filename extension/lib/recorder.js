@@ -11,7 +11,13 @@ export async function micStatus() {
 export async function record({ onAutoStop } = {}) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
-  const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 });
+  let recorder;
+  try {
+    recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 });
+  } catch (err) {
+    stream.getTracks().forEach((t) => t.stop());
+    throw err;
+  }
   const chunks = [];
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const done = new Promise((resolve) => {

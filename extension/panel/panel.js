@@ -26,6 +26,7 @@ const micBtn = document.getElementById("mic");
 const typeInsteadBtn = document.getElementById("type-instead");
 const typedForm = document.getElementById("typed-form");
 const typedInput = document.getElementById("typed");
+const typedSendBtn = typedForm.querySelector("button[type=submit]");
 
 const TRACE_STEP_MS = 350;
 const FAIL_TEXT = "Couldn't reach Unfog. Try again.";
@@ -190,7 +191,7 @@ function openTutor(pieceId) {
   const piece = session?.pieces.find((p) => p.id === pieceId);
   if (piece?.state !== "yellow" || tutor?.recorder) return;
   if (tutor?.pieceId === pieceId && !tutorCard.hidden) return;
-  tutor = { pieceId, step: startTutor() };
+  tutor = { pieceId, step: startTutor(), answers: [], followUp: "" };
   tutorCard.hidden = false;
   tutorQuestion.textContent = piece.question || `Explain "${piece.label}" in your own words.`;
   setFeedback("");
@@ -214,14 +215,30 @@ typeInsteadBtn.addEventListener("click", showTyping);
 
 const fmt = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
 
+let permissionTabOpened = false;
+let grading = false;
+
+function setGrading(on) {
+  grading = on;
+  micBtn.disabled = on;
+  typeInsteadBtn.disabled = on;
+  typedSendBtn.disabled = on;
+}
+
 async function startRecording() {
+  if (grading) return;
   let rec;
   try {
     rec = await record({ onAutoStop: () => stopRecording() });
   } catch (err) {
     if (err?.name === "NotAllowedError" && (await micStatus()) !== "denied") {
-      chrome.tabs.create({ url: chrome.runtime.getURL("permission/permission.html") });
-      setFeedback("Allow the microphone in the new tab, then press Record again.");
+      if (permissionTabOpened) {
+        setFeedback("Allow the microphone in the tab we opened, or Type instead");
+      } else {
+        permissionTabOpened = true;
+        chrome.tabs.create({ url: chrome.runtime.getURL("permission/permission.html") });
+        setFeedback("Allow the microphone in the new tab, then press Record again.");
+      }
     } else {
       setFeedback("Microphone unavailable. Type your explanation instead.");
       showTyping();
@@ -243,13 +260,13 @@ async function stopRecording() {
   clearInterval(tutor.timer);
   micBtn.classList.remove("recording");
   micBtn.textContent = "Record";
-  micBtn.disabled = true;
+  tutor.recorder = null;
+  setGrading(true);
   try {
     const blob = await rec.stop();
-    tutor.recorder = null;
     await grade({ audioB64: await blobToBase64(blob), audioMime: blob.type || "audio/webm" }, rec.transcript(), blob);
   } finally {
-    micBtn.disabled = false;
+    setGrading(false);
   }
 }
 
@@ -258,16 +275,26 @@ micBtn.addEventListener("click", () => (tutor?.recorder ? stopRecording() : star
 typedForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = typedInput.value.trim();
-  if (!text) return;
-  await grade({ transcript: text }, text, null);
-  typedInput.value = "";
+  if (!text || grading) return;
+  setGrading(true);
+  try {
+    await grade({ transcript: text }, text, null);
+    typedInput.value = "";
+  } finally {
+    setGrading(false);
+  }
 });
 
 async function grade(input, spoken, blob) {
   const piece = tutorPiece();
   const source = piece && session.sources.find((x) => x.id === piece.evidence.at(-1)?.sourceId);
   if (!source) return;
-  const base = { pieceLabel: piece.label, sourceSentence: source.text };
+  const base = {
+    pieceLabel: piece.label,
+    sourceSentence: source.text,
+    previousAnswers: tutor.answers.slice(-2),
+    followUpQuestion: tutor.followUp,
+  };
   setFeedback("Checking your explanation against the source");
   let data;
   try {
@@ -280,6 +307,8 @@ async function grade(input, spoken, blob) {
     return;
   }
   if (tutorPiece() !== piece) return;
+  const answer = (data.transcript || spoken || "").trim().slice(0, 2000);
+  if (answer) tutor.answers.push(answer);
   tutor.step = nextTutorStep(tutor.step, data.verdict);
   if (tutor.step.action === "green") {
     const audioKey = blob ? `audio-${piece.id}-${Date.now()}` : undefined;
@@ -293,7 +322,9 @@ async function grade(input, spoken, blob) {
     return;
   }
   if (tutor.step.action === "follow_up") {
-    setFeedback(data.provider === "rules" ? "Offline mode. Couldn't check this against the source yet." : `Missing: ${data.missingPiece}`);
+    if (data.provider === "rules") setFeedback("Offline mode. Couldn't check this against the source yet.");
+    else setFeedback(data.missingPiece ? `Missing: ${data.missingPiece}` : "");
+    tutor.followUp = (data.followUp || "").slice(0, 300);
     tutorQuestion.textContent = data.followUp;
     speak(data.followUp);
     return;

@@ -16,7 +16,12 @@ async function run(mode, fn) {
       db.close();
       resolve(req.result);
     };
-    tx.onerror = () => reject(tx.error);
+    const fail = () => {
+      db.close();
+      reject(tx.error ?? new Error("IndexedDB transaction aborted"));
+    };
+    tx.onerror = fail;
+    tx.onabort = fail;
   });
 }
 

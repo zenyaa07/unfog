@@ -28,7 +28,18 @@ def resolve_prompt(pairs: list[tuple[str, str, str, str, str]]) -> str:
     )
 
 
-def tutor_prompt(piece_label: str, source_sentence: str, transcript: str | None = None) -> str:
+def tutor_prompt(
+    piece_label: str,
+    source_sentence: str,
+    transcript: str | None = None,
+    previous_answers: list[str] | None = None,
+    follow_up_question: str = "",
+) -> str:
+    earlier = "".join(f'Earlier answer {i}: "{a}"\n' for i, a in enumerate(previous_answers or [], 1))
+    if follow_up_question:
+        earlier += f'The tutor then asked: "{follow_up_question}"\n'
+    if earlier:
+        earlier += "Grade the student's combined understanding across all answers.\n"
     heard = (
         f'The student\'s explanation, as typed or transcribed: "{transcript}"'
         if transcript
@@ -38,7 +49,7 @@ def tutor_prompt(piece_label: str, source_sentence: str, transcript: str | None 
         "You are a tutor checking a student's spoken explanation.\n"
         f"The idea they are explaining: {piece_label}\n"
         f'Source sentence the student read: "{source_sentence}"\n'
-        f"{heard}\n"
+        f"{earlier}{heard}\n"
         'Say "understood" only if the explanation covers every part of what the source '
         "sentence says about this idea, in the student's own words. Repeating the sentence "
         'without showing why it holds is "partly". Wrong or empty is "not_yet". If the verdict '
