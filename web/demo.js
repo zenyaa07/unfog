@@ -67,14 +67,17 @@ async function prepareClips(audio) {
   return clips;
 }
 
-let voice = null;
-const stopVoice = () => {
-  voice?.pause();
-  voice = null;
-};
+let voiceEl = null;
+const stopVoice = () => voiceEl?.pause();
+
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
 
 async function play(session, map, clips) {
   playBtn.disabled = true;
+  if (!voiceEl) {
+    voiceEl = new Audio(SILENT);
+    voiceEl.play().then(() => voiceEl.pause()).catch(() => {});
+  }
   const snaps = replaySnapshots(session);
   const audioMs = Object.fromEntries([...clips].map(([k, v]) => [k, v.ms]));
   const path = buildPath(session, (i) => layoutPositions(snaps[i]), { audioMs });
@@ -95,8 +98,8 @@ async function play(session, map, clips) {
     renderPieces(snaps[i]);
     const voiceClip = clips.get(k.event.payload?.evidence?.audioKey);
     if (k.event.payload?.to === "green" && voiceClip) {
-      voice = new Audio(voiceClip.url);
-      voice.play().catch(() => {});
+      voiceEl.src = voiceClip.url;
+      voiceEl.play().catch(() => {});
     }
   }
   const last = path.at(-1);
@@ -117,13 +120,13 @@ if (result.missing || result.error) {
     emptyText.textContent = result.error;
   }
 } else {
-  const { session, audio } = result;
+  const { session, audio, til } = result;
   questionEl.textContent = session.question;
   banner.hidden = false;
   content.hidden = false;
   const finalSnap = replaySnapshots(session).at(-1);
   renderPieces(finalSnap);
-  renderTil($("til-root"), { ...rulesCard(session), provider: "recorded" }, session);
+  renderTil($("til-root"), til ?? rulesCard(session), session);
 
   let map = null;
   try {

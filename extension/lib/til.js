@@ -171,5 +171,6 @@ export async function loadTil(root, session, post, options) {
   }
   if (token !== latest) return;
   card = { ...card, stillRed: request.redPieces };
+  options?.onCard?.(card);
   renderTil(root, card, session, options);
 }

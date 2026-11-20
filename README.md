@@ -35,8 +35,10 @@ The page loads `web/demo_session.json`. Nothing is made up for it: it must be ex
 
 1. Run a session with the extension and press End.
 2. On the "Session ended" screen press "Download session for web demo". The file includes your recorded audio for green pieces.
-3. Save the file as `web/demo_session.json`.
+3. Save the file as `web/demo_session.json` and commit it, so Render builds it into the site.
 4. Build and open locally: `python scripts/build_web.py`, then serve `web/dist` with any static server (for example `python -m http.server -d web/dist`).
+
+The file also carries the exact Today I Learnt card you saw in the replay, so the demo shows the same card. If the card is missing, the demo falls back to the source-sentence card and says so ("Offline mode"). Recorded audio is webm, which iOS Safari may not play; the demo still works without sound there.
 
 Without that file the page shows "No recorded session yet". `scripts/build_web.py` copies `extension/lib`, `extension/vendor` and `extension/fonts` into `web/dist` so the demo reuses the extension code without duplicating it in git.
 
@@ -58,6 +60,7 @@ No accuracy numbers are recorded yet. The targets are goals, not results: the tu
 - The AI can be wrong. The tutor's accuracy has not been measured yet.
 - Offline mode (all AI providers failing) uses keyword matching and never awards green.
 - Chrome only.
+- The free backend sleeps when idle, so the first request can take up to about a minute.
 - The side panel cannot ask for the microphone itself, so Unfog opens a one-time page to grant it. Without the microphone you can type your explanation instead.
 
 ## Privacy

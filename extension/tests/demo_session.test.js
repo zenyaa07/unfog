@@ -49,3 +49,21 @@ test("buildDemoBundle embeds stored audio as data urls and skips missing clips",
   assert.deepEqual(out.audio, { a1: "data:audio/webm;base64,QUJD" });
   assert.equal(out.question, base.question);
 });
+
+const card = { lines: [{ text: "A line", sourceId: "s1" }], stillRed: ["Forks"], provider: "gemini" };
+
+test("buildDemoBundle includes the saved card only for the same session", async () => {
+  const s = { ...base, id: "x1" };
+  const get = async () => null;
+  const b64 = async () => "";
+  assert.deepEqual((await buildDemoBundle(s, get, b64, { sessionId: "x1", card })).til, card);
+  assert.equal((await buildDemoBundle(s, get, b64, { sessionId: "other", card })).til, undefined);
+  assert.equal((await buildDemoBundle(s, get, b64)).til, undefined);
+});
+
+test("parseDemoBundle keeps a valid til and returns null otherwise", () => {
+  assert.deepEqual(parseDemoBundle({ ...base, til: card }).til, card);
+  assert.equal(parseDemoBundle(base).til, null);
+  assert.equal(parseDemoBundle({ ...base, til: { lines: [{ text: 1 }], stillRed: [] } }).til, null);
+  assert.equal(parseDemoBundle({ ...base, til: "x" }).til, null);
+});

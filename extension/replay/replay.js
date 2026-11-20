@@ -132,6 +132,7 @@ async function play(session, map, clips) {
   stage.classList.add("dim");
   endCard.hidden = false;
   loadTil(document.getElementById("til-root"), session, post, {
+    onCard: (card) => globalThis.chrome?.storage?.local.set({ lastTil: { sessionId: session.id, card } }).catch(() => {}),
     onClose: () => {
       endCard.hidden = true;
       stage.classList.remove("dim");

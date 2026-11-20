@@ -437,9 +437,9 @@ endBtn.addEventListener("click", async () => {
 openReplayBtn.addEventListener("click", openReplay);
 
 downloadDemoBtn.addEventListener("click", async () => {
-  const { lastSession } = await chrome.storage.local.get("lastSession");
+  const { lastSession, lastTil } = await chrome.storage.local.get(["lastSession", "lastTil"]);
   if (!lastSession) return;
-  const bundle = await buildDemoBundle(lastSession, getAudio, blobToBase64);
+  const bundle = await buildDemoBundle(lastSession, getAudio, blobToBase64, lastTil);
   const url = URL.createObjectURL(new Blob([JSON.stringify(bundle)], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
