@@ -5,3 +5,4 @@ __pycache__/
 scripts/*.wav
 backend/.venv/
 .pytest_cache/
+evals/tutor_answers/

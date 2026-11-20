@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.routes.directions import router as directions_router
 from app.routes.resolve import router as resolve_router
 from app.routes.split import router as split_router
+from app.routes.tutor import router as tutor_router
 
 load_dotenv()
 
@@ -26,6 +27,7 @@ app.add_middleware(
 app.include_router(split_router)
 app.include_router(resolve_router)
 app.include_router(directions_router)
+app.include_router(tutor_router)
 
 
 @app.get("/health")

@@ -26,6 +26,19 @@
       <h2>Confused terms</h2>
       <ul id="terms"></ul>
     </section>
+    <section id="tutor" class="glass card tutor" aria-live="polite" hidden>
+      <p id="tutor-question" class="tutor-question"></p>
+      <p id="tutor-feedback" class="tutor-feedback" hidden></p>
+      <div class="tutor-actions">
+        <button id="explain" class="btn" type="button">Explain it</button>
+        <button id="mic" class="btn" type="button" hidden>Record</button>
+        <button id="type-instead" class="link" type="button" hidden>Type instead</button>
+      </div>
+      <form id="typed-form" class="typed" hidden>
+        <textarea id="typed" rows="3" maxlength="2000" aria-label="Your explanation"></textarea>
+        <button class="btn" type="submit">Send</button>
+      </form>
+    </section>
     <div id="directions" class="directions" role="group" aria-label="Suggested directions" hidden></div>
     <p id="trace" class="glass trace" aria-live="polite">Waiting for your first selection</p>
     <button id="retry" class="btn" type="button" hidden>Retry</button>

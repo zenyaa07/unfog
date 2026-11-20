@@ -1,6 +1,9 @@
 import { createSession, addPieces, addSource, addBranch, setState, reddest, toJSON, fromJSON } from "../lib/session.js";
 import { post } from "../lib/api.js";
 import { createMap } from "../lib/map3d.js";
+import { record, micStatus, blobToBase64 } from "../lib/recorder.js";
+import { saveAudio } from "../lib/audiostore.js";
+import { startTutor, nextTutorStep, shouldResendWithTranscript } from "../lib/tutor.js";
 
 const screens = {
   start: document.getElementById("screen-start"),
@@ -15,6 +18,14 @@ const retryBtn = document.getElementById("retry");
 const canvas = document.getElementById("map");
 const termsCard = document.getElementById("terms-card");
 const directionsEl = document.getElementById("directions");
+const tutorCard = document.getElementById("tutor");
+const tutorQuestion = document.getElementById("tutor-question");
+const tutorFeedback = document.getElementById("tutor-feedback");
+const explainBtn = document.getElementById("explain");
+const micBtn = document.getElementById("mic");
+const typeInsteadBtn = document.getElementById("type-instead");
+const typedForm = document.getElementById("typed-form");
+const typedInput = document.getElementById("typed");
 
 const TRACE_STEP_MS = 350;
 const FAIL_TEXT = "Couldn't reach Unfog. Try again.";
@@ -33,7 +44,7 @@ function save() {
 function ensureMap() {
   if (map || canvas.hidden) return;
   try {
-    map = createMap(canvas, { compact: true, onSelect: showSource });
+    map = createMap(canvas, { compact: true, onSelect: selectPiece });
     termsCard.hidden = true;
   } catch {
     canvas.hidden = true;
@@ -56,7 +67,7 @@ function renderTerms() {
         chip.textContent = piece.label;
         if (linked) {
           chip.type = "button";
-          chip.addEventListener("click", () => showSource(piece.id));
+          chip.addEventListener("click", () => selectPiece(piece.id));
         }
         li.append(chip);
       }
@@ -144,6 +155,152 @@ async function showSource(pieceId) {
     ? await chrome.tabs.sendMessage(tab.id, { type: "SHOW_SENTENCE", text: source.text }).catch(() => false)
     : false;
   if (!found) traceEl.textContent = "Couldn't find that sentence on this page";
+}
+
+function selectPiece(pieceId) {
+  showSource(pieceId);
+  openTutor(pieceId);
+}
+
+let tutor = null;
+
+function speak(text) {
+  if (!text || !globalThis.speechSynthesis) return;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+}
+
+function tutorPiece() {
+  return tutor && session.pieces.find((p) => p.id === tutor.pieceId);
+}
+
+function setFeedback(text, ok = false) {
+  tutorFeedback.hidden = !text;
+  tutorFeedback.textContent = text;
+  tutorFeedback.classList.toggle("ok", ok);
+}
+
+function showAnswerControls(on) {
+  micBtn.hidden = !on;
+  typeInsteadBtn.hidden = !on;
+  if (!on) typedForm.hidden = true;
+}
+
+function openTutor(pieceId) {
+  const piece = session?.pieces.find((p) => p.id === pieceId);
+  if (piece?.state !== "yellow" || tutor?.recorder) return;
+  if (tutor?.pieceId === pieceId && !tutorCard.hidden) return;
+  tutor = { pieceId, step: startTutor() };
+  tutorCard.hidden = false;
+  tutorQuestion.textContent = piece.question || `Explain "${piece.label}" in your own words.`;
+  setFeedback("");
+  explainBtn.hidden = false;
+  showAnswerControls(false);
+}
+
+explainBtn.addEventListener("click", () => {
+  if (!tutorPiece()) return;
+  explainBtn.hidden = true;
+  showAnswerControls(true);
+  speak(tutorQuestion.textContent);
+});
+
+function showTyping() {
+  typedForm.hidden = false;
+  typedInput.focus();
+}
+
+typeInsteadBtn.addEventListener("click", showTyping);
+
+const fmt = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
+
+async function startRecording() {
+  let rec;
+  try {
+    rec = await record({ onAutoStop: () => stopRecording() });
+  } catch (err) {
+    if (err?.name === "NotAllowedError" && (await micStatus()) !== "denied") {
+      chrome.tabs.create({ url: chrome.runtime.getURL("permission/permission.html") });
+      setFeedback("Allow the microphone in the new tab, then press Record again.");
+    } else {
+      setFeedback("Microphone unavailable. Type your explanation instead.");
+      showTyping();
+    }
+    return;
+  }
+  globalThis.speechSynthesis?.cancel();
+  const started = Date.now();
+  tutor.recorder = rec;
+  micBtn.classList.add("recording");
+  const tick = () => (micBtn.textContent = `Stop ${fmt(Date.now() - started)} / ${fmt(rec.maxMs)}`);
+  tick();
+  tutor.timer = setInterval(tick, 250);
+}
+
+async function stopRecording() {
+  const rec = tutor?.recorder;
+  if (!rec) return;
+  clearInterval(tutor.timer);
+  micBtn.classList.remove("recording");
+  micBtn.textContent = "Record";
+  micBtn.disabled = true;
+  try {
+    const blob = await rec.stop();
+    tutor.recorder = null;
+    await grade({ audioB64: await blobToBase64(blob), audioMime: blob.type || "audio/webm" }, rec.transcript(), blob);
+  } finally {
+    micBtn.disabled = false;
+  }
+}
+
+micBtn.addEventListener("click", () => (tutor?.recorder ? stopRecording() : startRecording()));
+
+typedForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = typedInput.value.trim();
+  if (!text) return;
+  await grade({ transcript: text }, text, null);
+  typedInput.value = "";
+});
+
+async function grade(input, spoken, blob) {
+  const piece = tutorPiece();
+  const source = piece && session.sources.find((x) => x.id === piece.evidence.at(-1)?.sourceId);
+  if (!source) return;
+  const base = { pieceLabel: piece.label, sourceSentence: source.text };
+  setFeedback("Checking your explanation against the source");
+  let data;
+  try {
+    data = await post("/tutor", { ...base, ...input });
+    if (!input.transcript && shouldResendWithTranscript(data, spoken, false)) {
+      data = await post("/tutor", { ...base, transcript: spoken.trim() });
+    }
+  } catch {
+    setFeedback(FAIL_TEXT);
+    return;
+  }
+  if (tutorPiece() !== piece) return;
+  tutor.step = nextTutorStep(tutor.step, data.verdict);
+  if (tutor.step.action === "green") {
+    const audioKey = blob ? `audio-${piece.id}-${Date.now()}` : undefined;
+    if (blob) await saveAudio(audioKey, blob).catch(() => {});
+    setState(session, piece.id, "green", { verdict: "understood", audioKey, transcript: data.transcript });
+    await save();
+    renderTerms();
+    showAnswerControls(false);
+    setFeedback("You explained it. This piece is green.", true);
+    tutor = null;
+    return;
+  }
+  if (tutor.step.action === "follow_up") {
+    setFeedback(data.provider === "rules" ? "Offline mode. Couldn't check this against the source yet." : `Missing: ${data.missingPiece}`);
+    tutorQuestion.textContent = data.followUp;
+    speak(data.followUp);
+    return;
+  }
+  showAnswerControls(false);
+  setFeedback(data.provider === "rules" ? "Offline mode. Come back to this one" : "Come back to this one");
+  tutor = null;
 }
 
 const resolved = new Set();
@@ -273,6 +430,7 @@ function scheduleSplit(record) {
 }
 
 chrome.runtime.onMessage.addListener((msg) => {
+  if (msg.type === "MIC_READY" && tutor) setFeedback("Microphone ready. Press Record.");
   if (!session) return;
   if (msg.type === "CONFUSED") handleConfused(msg);
   if (msg.type === "PAGE_SENTENCES") enqueue(() => handleSentences(msg));

@@ -14,6 +14,7 @@
   --muted: rgba(220, 230, 255, 0.7);
   --err: #E0634D;
   --warn: #E0A93B;
+  --ok: #5BE38A;
   --radius: 12px;
   --radius-lg: 20px;
   --gap: 14px;
@@ -106,6 +107,7 @@ input:focus-visible, .btn:focus-visible { outline: 2px solid var(--text); outlin
 .chip { font-family: inherit; }
 .chip-red { color: var(--err); border-color: var(--err); }
 .chip-yellow { color: var(--warn); border-color: var(--warn); }
+.chip-green { color: var(--ok); border-color: var(--ok); }
 button.chip { cursor: pointer; }
 button.chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
@@ -114,3 +116,31 @@ button.chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2px;
 .directions { display: flex; gap: var(--gap-sm); }
 .directions .btn { flex: 1; padding: 8px 10px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .directions .btn:disabled { cursor: default; }
+
+.tutor { gap: var(--gap-sm); font-size: 13px; }
+.tutor-question { margin: 0; font-weight: 500; }
+.tutor-feedback { margin: 0; color: var(--warn); }
+.tutor-feedback.ok { color: var(--ok); }
+.tutor-actions { display: flex; align-items: center; gap: var(--gap); }
+.tutor-actions .btn.recording { border-color: var(--err); color: var(--err); }
+.link {
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.link:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.typed { display: grid; gap: var(--gap-sm); }
+textarea {
+  font: inherit;
+  color: var(--text);
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--edge);
+  background: var(--glass);
+  resize: vertical;
+}
+textarea:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }

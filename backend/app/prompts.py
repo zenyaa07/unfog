@@ -26,3 +26,24 @@ def resolve_prompt(pairs: list[tuple[str, str, str, str, str]]) -> str:
         'Reply as JSON: {"judgments": [{"pieceId": "...", "sentenceId": "...", '
         '"yes": true, "why": "one short plain sentence"}]}. Include every pair.'
     )
+
+
+def tutor_prompt(piece_label: str, source_sentence: str, transcript: str | None = None) -> str:
+    heard = (
+        f'The student\'s explanation, as typed or transcribed: "{transcript}"'
+        if transcript
+        else "Listen to the student's audio."
+    )
+    return (
+        "You are a tutor checking a student's spoken explanation.\n"
+        f"The idea they are explaining: {piece_label}\n"
+        f'Source sentence the student read: "{source_sentence}"\n'
+        f"{heard}\n"
+        'Say "understood" only if the explanation covers every part of what the source '
+        "sentence says about this idea, in the student's own words. Repeating the sentence "
+        'without showing why it holds is "partly". Wrong or empty is "not_yet". If the verdict '
+        "is not understood, name the one missing part and ask one follow-up question about it.\n"
+        "Return JSON only:\n"
+        '{"transcript": str, "verdict": "understood" | "partly" | "not_yet", '
+        '"missing_piece": str, "hesitation_noticed": str, "follow_up_question": str}'
+    )
