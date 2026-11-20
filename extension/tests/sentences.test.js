@@ -49,3 +49,9 @@ test("flatten collapses whitespace like splitSentences", () => {
   const { flat } = flatten([{ text: "a \n  b", block: "a", ref: 1 }, { text: "  c", block: "a", ref: 2 }]);
   assert.equal(flat, "a b c");
 });
+
+test("buildSentences skips sentences over 600 characters", () => {
+  const wordy = `${Array.from({ length: 50 }, () => "extraordinarily").join(" ")}.`;
+  assert.ok(wordy.length > 600);
+  assert.equal(buildSentences(`${wordy} ${long(8)}.`, "u").length, 1);
+});

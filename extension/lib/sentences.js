@@ -1,6 +1,7 @@
 const MIN_WORDS = 8;
 const MAX_WORDS = 60;
 const MAX_SENTENCES = 400;
+const MAX_CHARS = 600;
 const HIGHLIGHT_MS = 4000;
 const BLOCKS = "p,div,li,h1,h2,h3,h4,h5,h6,td,th,tr,br,section,article,blockquote,pre,ul,ol,header,footer,aside,figcaption,dd,dt";
 
@@ -26,7 +27,7 @@ export function buildSentences(text, url) {
   const out = [];
   for (const sentence of splitSentences(text)) {
     const n = sentence.split(" ").length;
-    if (n < MIN_WORDS || n > MAX_WORDS || seen.has(sentence)) continue;
+    if (n < MIN_WORDS || n > MAX_WORDS || sentence.length > MAX_CHARS || seen.has(sentence)) continue;
     seen.add(sentence);
     out.push({ id: sentenceId(url, sentence), text: sentence });
     if (out.length === MAX_SENTENCES) break;
@@ -75,7 +76,6 @@ function domPieces(doc) {
 }
 
 export function pageSentences(doc) {
-  clearHighlights(doc);
   return buildSentences(flatten(domPieces(doc)).flat, doc.location.href);
 }
 

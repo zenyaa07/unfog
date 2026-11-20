@@ -101,3 +101,13 @@ test("replay_snapshots_rebuild_session_from_empty", () => {
   assert.deepEqual(end.sources, s.sources);
   assert.deepEqual(end.events, s.events);
 });
+
+test("path_audio_step_without_loaded_clip_uses_short_duration", () => {
+  const s = recorded();
+  const withClips = buildPath(s, layoutPositions(s), { audioMs: { a1: 3000, a2: 3000 } });
+  const noClip = buildPath(s, layoutPositions(s), { audioMs: { a1: 3000 } });
+  const i = noClip.findIndex((k) => k.event.payload?.evidence?.audioKey === "a2");
+  assert.equal(withClips[i].dur, 3000);
+  assert.notEqual(noClip[i].dur, 3000);
+  assert.equal(noClip.at(-1).t + noClip.at(-1).dur, TOTAL_MS);
+});

@@ -419,6 +419,7 @@ function showAfter() {
 }
 
 endBtn.addEventListener("click", async () => {
+  ended = true;
   if (tutor?.recorder) {
     clearInterval(tutor.timer);
     micBtn.classList.remove("recording");

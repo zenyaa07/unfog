@@ -117,7 +117,7 @@ export function createMap(canvas, opts = {}) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
-  controls.minDistance = 6;
+  controls.minDistance = compact ? 6 : 3;
   controls.maxDistance = 40;
 
   const stars = starfield();
@@ -420,8 +420,8 @@ export function createMap(canvas, opts = {}) {
     stars.rotation.y += reduced ? 0 : DRIFT_RAD_PER_S * 0.3 * dt;
     for (const node of nodes.values()) stepNode(node, now);
     stepFlight(now);
-    if (!flight || !flight.curve) controls.update();
-    else camera.lookAt(controls.target);
+    if (flight) camera.lookAt(controls.target);
+    else controls.update();
     writeEdges();
     if (bloomOn) composer.render();
     else renderer.render(scene, camera);

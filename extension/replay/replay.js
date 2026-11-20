@@ -71,7 +71,7 @@ function describe(event, snap) {
   if (event.type === "source_added") return { title: `"${clip(p.text, 110)}"`, sub: "Found on the page" };
   if (event.type === "branch_added") return { title: p.title, sub: "You followed a new branch" };
   if (event.type === "state_changed" && p.to === "yellow") return { title: piece(p.pieceId)?.label ?? "", sub: "The page explains it" };
-  if (event.type === "state_changed" && p.to === "green") return { title: piece(p.pieceId)?.label ?? "", sub: "You explained it", voice: true };
+  if (event.type === "state_changed" && p.to === "green") return { title: piece(p.pieceId)?.label ?? "", sub: p.evidence?.audioKey ? "You explained it" : "You explained it (typed)", voice: !!p.evidence?.audioKey };
   return null;
 }
 

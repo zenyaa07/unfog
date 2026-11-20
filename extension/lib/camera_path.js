@@ -7,11 +7,14 @@ const MIN_MS = { pieces_added: 1200, branch_added: 1000, source_added: 400 };
 const DEFAULT_AUDIO_MS = 6000;
 const VIEW_DIST = { term: 9, piece: 5.5, branch: 6, green: 4.2 };
 
-const isAudio = (e) => e.type === "state_changed" && e.payload?.to === "green" && !!e.payload.evidence?.audioKey;
+const isAudio = (e, audioMs) => {
+  const key = e.type === "state_changed" && e.payload?.to === "green" && e.payload.evidence?.audioKey;
+  return !!key && (!audioMs || key in audioMs);
+};
 
 function durations(events, audioMs) {
   const fixed = events.map((e) =>
-    isAudio(e) ? Math.max(MIN_STATE_MS, Math.min(audioMs[e.payload.evidence.audioKey] ?? DEFAULT_AUDIO_MS, AUDIO_CAP_MS)) : 0,
+    isAudio(e, audioMs) ? Math.max(MIN_STATE_MS, Math.min(audioMs?.[e.payload.evidence.audioKey] ?? DEFAULT_AUDIO_MS, AUDIO_CAP_MS)) : 0,
   );
   const mins = events.map((e, i) => fixed[i] || (e.type === "state_changed" ? MIN_STATE_MS : MIN_MS[e.type] ?? 600));
   const floor = mins.reduce((a, b) => a + b, 0);
@@ -30,7 +33,7 @@ function durations(events, audioMs) {
   return rounded;
 }
 
-function timeline(session, audioMs = {}) {
+function timeline(session, audioMs) {
   const events = session.events ?? [];
   if (!events.length) return [];
   const dur = durations(events, audioMs);
