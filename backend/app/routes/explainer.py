@@ -37,7 +37,7 @@ class Actor(BaseModel):
 
 
 class Move(BaseModel):
-    actorId: str
+    actorId: str = Field(min_length=1, max_length=32)
     to: Position
     ms: int = Field(ge=0, le=MAX_MOVE_MS)
 
@@ -61,6 +61,8 @@ class Script(BaseModel):
 
     @model_validator(mode="after")
     def check_actors_and_moves(self) -> "Script":
+        if self.steps and not self.steps[0].actors:
+            raise ValueError("first step needs an actor")
         known: set[str] = set()
         for step in self.steps:
             for actor in step.actors:

@@ -31,6 +31,11 @@ const CAPTION_CSS = `
   transition: opacity 250ms ease, transform 250ms ease;
 }
 .explainer-caption.is-visible { opacity: 1; transform: none; }
+.explainer-skip {
+  position: absolute; top: var(--ex-inset, 16px); right: var(--ex-inset, 16px); padding: 0; border: 0; background: none;
+  font: 500 13px/1.3 "Inter", system-ui, sans-serif; color: rgba(220, 230, 255, 0.7); text-decoration: underline; cursor: pointer;
+}
+.explainer-skip:focus-visible { outline: 2px solid #F3ECE3; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .explainer-caption { transition: none; transform: none; } }
 `;
 
@@ -137,10 +142,12 @@ export function playExplainer(canvas, script) {
   }
 
   const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
+  const renderPass = new RenderPass(scene, camera);
+  composer.addPass(renderPass);
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM_STRENGTH, 0.55, 0.12);
   composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  const outputPass = new OutputPass();
+  composer.addPass(outputPass);
 
   const host = canvas.parentElement;
   if (getComputedStyle(host).position === "static") host.style.position = "relative";
@@ -148,6 +155,11 @@ export function playExplainer(canvas, script) {
   caption.className = "explainer-caption";
   caption.setAttribute("role", "status");
   host.append(caption);
+  const skip = document.createElement("button");
+  skip.type = "button";
+  skip.className = "explainer-skip";
+  skip.textContent = "Skip";
+  host.append(skip);
 
   function resize() {
     const w = canvas.clientWidth || 1;
@@ -204,28 +216,49 @@ export function playExplainer(canvas, script) {
     if (t >= 1) actor.move = null;
   }
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let nextStep = 0;
     let started = 0;
     let last = 0;
     let raf = 0;
+    let done = false;
 
-    function finish() {
+    function finish(error) {
+      if (done) return;
+      done = true;
       cancelAnimationFrame(raf);
+      document.removeEventListener("keydown", onKey);
       observer.disconnect();
       for (const g of Object.values(geometries)) g.dispose();
       for (const m of materials) m.dispose();
       stars.geometry.dispose();
       stars.material.dispose();
+      renderPass.dispose();
+      outputPass.dispose();
       bloom.dispose();
       composer.dispose();
+      renderer.forceContextLoss();
       renderer.dispose();
       caption.remove();
-      resolve();
+      skip.remove();
+      if (error) reject(error);
+      else resolve();
     }
+
+    const onKey = (e) => e.key === "Escape" && finish();
+    document.addEventListener("keydown", onKey);
+    skip.addEventListener("click", () => finish());
 
     function frame(now) {
       raf = requestAnimationFrame(frame);
+      try {
+        tick(now);
+      } catch (err) {
+        finish(err);
+      }
+    }
+
+    function tick(now) {
       if (!started) {
         started = now;
         last = now;

@@ -84,6 +84,8 @@ def test_explainer_schema_limits(llm):
     "bad",
     [
         script([step([actor(1)]), step([actor(2)])]),
+        script([step([]), step([actor(1)]), step([actor(2)])]),
+        script([step([actor(1)], [{"actorId": "a" * 33, "to": [0, 0, 0], "ms": 500}]), step([]), step([])]),
         script([step([actor(i)]) for i in range(1, 7)]),
         script([step([actor(1)]), step([actor(1)]), step([actor(2)])]),
         script([step([actor(1, position=[6, 0, 0])]), step([]), step([])]),

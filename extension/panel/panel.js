@@ -5,7 +5,7 @@ import { record, micStatus, blobToBase64 } from "../lib/recorder.js";
 import { saveAudio } from "../lib/audiostore.js";
 import { startTutor, nextTutorStep, shouldResendWithTranscript, MAX_FOLLOW_UPS } from "../lib/tutor.js";
 import { playExplainer } from "../lib/explainer3d.js";
-import { explainerCandidates, sourceSentenceId } from "../lib/explainer_timeline.js";
+import { explainerCandidates, latestMissingPiece, sourceSentenceId } from "../lib/explainer_timeline.js";
 
 const screens = {
   start: document.getElementById("screen-start"),
@@ -333,6 +333,10 @@ async function grade(input, spoken, blob) {
     tutor = null;
     return;
   }
+  if (data.missingPiece && data.provider !== "rules") {
+    piece.evidence.at(-1).missingPiece = data.missingPiece;
+    await save();
+  }
   if (tutor.step.action === "follow_up") {
     if (data.provider === "rules") setFeedback("Offline mode. Couldn't check this against the source yet.");
     else setFeedback(data.missingPiece ? `Missing: ${data.missingPiece}` : "");
@@ -361,7 +365,11 @@ async function watchExplainer(piece) {
   explainerList.querySelectorAll("button").forEach((b) => (b.disabled = true));
   setExplainerStatus("Building your explainer");
   try {
-    const script = await post("/explainer", { pieceLabel: piece.label, sourceSentence: source.text });
+    const script = await post("/explainer", {
+      pieceLabel: piece.label,
+      sourceSentence: source.text,
+      missingPiece: latestMissingPiece(piece).slice(0, 300),
+    });
     setExplainerStatus(script.provider === "rules" ? "Offline mode. Showing a simple card." : "");
     const stageCanvas = document.createElement("canvas");
     explainerStage.replaceChildren(stageCanvas);

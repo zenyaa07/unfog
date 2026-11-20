@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { stepTimeline, explainerCandidates, HOLD_MS, REDUCED_HOLD_MS } from "../lib/explainer_timeline.js";
+import { stepTimeline, explainerCandidates, latestMissingPiece, HOLD_MS, REDUCED_HOLD_MS } from "../lib/explainer_timeline.js";
 
 const script = {
   steps: [
@@ -50,4 +50,10 @@ test("yellow pieces and green pieces that needed 2 follow-ups are offered", () =
 
 test("a piece with no source sentence cannot be offered", () => {
   assert.deepEqual(explainerCandidates([piece("y", "yellow", [{}])]), []);
+});
+
+test("latest missing piece is read from evidence, even after the piece turned green", () => {
+  const p = piece("g", "green", [{ sourceId: "s1", missingPiece: "old" }, { sourceId: "s1", missingPiece: "why it breaks" }, { verdict: "understood" }]);
+  assert.equal(latestMissingPiece(p), "why it breaks");
+  assert.equal(latestMissingPiece(piece("y", "yellow", [{ sourceId: "s1" }])), "");
 });

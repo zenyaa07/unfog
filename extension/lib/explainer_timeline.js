@@ -15,6 +15,10 @@ export function sourceSentenceId(piece) {
   return [...piece.evidence].reverse().find((e) => e.sourceId)?.sourceId;
 }
 
+export function latestMissingPiece(piece) {
+  return [...piece.evidence].reverse().find((e) => e.missingPiece)?.missingPiece ?? "";
+}
+
 export function explainerCandidates(pieces) {
   return pieces.filter((p) => {
     if (!sourceSentenceId(p)) return false;
