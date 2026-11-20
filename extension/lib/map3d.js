@@ -196,6 +196,7 @@ export function createMap(canvas, opts = {}) {
       el.tabIndex = 0;
       el.addEventListener("focus", () => (focused = id));
       el.addEventListener("blur", () => focused === id && (focused = null));
+      el.addEventListener("keydown", (e) => e.key === "Enter" && opts.onSelect?.(id));
     }
     overlay.append(el);
     return {
@@ -328,6 +329,12 @@ export function createMap(canvas, opts = {}) {
   }
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerleave", onPointerLeave);
+  let downAt = null;
+  canvas.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY]));
+  canvas.addEventListener("click", (e) => {
+    const moved = downAt ? Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) : 0;
+    if (moved <= 5 && hovered) opts.onSelect?.(hovered);
+  });
 
   function stepFlight(now) {
     if (!flight) return;

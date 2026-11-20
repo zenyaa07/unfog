@@ -10,3 +10,19 @@ def split_prompt(term: str, context: str, question: str) -> str:
         "sub-idea. Use plain English.\n"
         'Reply as JSON: {"pieces": [{"label": "...", "question": "..."}]}'
     )
+
+
+def resolve_prompt(pairs: list[tuple[str, str, str, str, str]]) -> str:
+    lines = "\n".join(
+        f'- pieceId "{pid}" (idea: {label}; question: {question}) vs sentenceId "{sid}": {text}'
+        for pid, label, question, sid, text in pairs
+    )
+    return (
+        "A student is reading a web page. For each pair below, decide if the sentence "
+        "actually explains the idea, so that reading it would help the student answer the "
+        "question. Sharing words is not enough. Answer yes only if the sentence explains "
+        "the idea itself.\n"
+        f"{lines}\n\n"
+        'Reply as JSON: {"judgments": [{"pieceId": "...", "sentenceId": "...", '
+        '"yes": true, "why": "one short plain sentence"}]}. Include every pair.'
+    )

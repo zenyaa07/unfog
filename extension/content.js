@@ -95,11 +95,41 @@ document.addEventListener("mousedown", (e) => {
   if (host && e.target !== host) hideButton();
 });
 
+let lastKey = "";
+let idleTimer = null;
+
+async function sendSentences() {
+  if (!recording) return;
+  const { pageSentences } = await import(chrome.runtime.getURL("lib/sentences.js"));
+  const sentences = pageSentences(document);
+  const key = sentences.map((s) => s.id).join();
+  if (!sentences.length || key === lastKey) return;
+  lastKey = key;
+  chrome.runtime.sendMessage({ type: "PAGE_SENTENCES", url: location.href, sentences });
+}
+
+window.addEventListener(
+  "scroll",
+  () => {
+    if (!recording) return;
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(sendSentences, 2000);
+  },
+  { passive: true },
+);
+
 chrome.runtime.onMessage.addListener((msg) => {
-  if (msg.type === "START") recording = true;
+  if (msg.type === "START") {
+    recording = true;
+    sendSentences();
+  }
+  if (msg.type === "SHOW_SENTENCE") {
+    import(chrome.runtime.getURL("lib/sentences.js")).then((m) => m.highlightSentence(document, msg.text));
+  }
 });
 
 chrome.storage.session.get("recording").then((v) => {
   recording = Boolean(v.recording);
+  sendSentences();
 });
 })();

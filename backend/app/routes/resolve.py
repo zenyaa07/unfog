@@ -1,0 +1,143 @@
+import math
+import re
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+
+from app.embed import embed
+from app.llm import complete_json
+from app.prompts import resolve_prompt
+from app.routes.split import STOPWORDS
+
+router = APIRouter()
+
+COSINE_MIN = 0.55
+JACCARD_MIN = 0.3
+TOP_PER_PIECE = 3
+
+
+class PieceIn(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    label: str = Field(max_length=120)
+    question: str = Field(default="", max_length=300)
+
+
+class SentenceIn(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    text: str = Field(min_length=1, max_length=600)
+
+
+class ResolveRequest(BaseModel):
+    pieces: list[PieceIn] = Field(min_length=1, max_length=20)
+    sentences: list[SentenceIn] = Field(max_length=400)
+    url: str = Field(default="", max_length=2000)
+
+
+class Judgment(BaseModel):
+    pieceId: str
+    sentenceId: str
+    yes: bool
+    why: str = ""
+
+
+class JudgeOut(BaseModel):
+    judgments: list[Judgment]
+
+
+class Match(BaseModel):
+    pieceId: str
+    sentenceId: str
+    score: float
+    why: str
+
+
+class ResolveResponse(BaseModel):
+    matches: list[Match]
+    provider: str
+
+
+def cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    return dot / (na * nb) if na and nb else 0.0
+
+
+def words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in STOPWORDS}
+
+
+def jaccard(a: set[str], b: set[str]) -> float:
+    return len(a & b) / len(a | b) if a | b else 0.0
+
+
+def rules_matches(req: ResolveRequest) -> list[Match]:
+    matches: list[Match] = []
+    for piece in req.pieces:
+        pw = words(piece.label)
+        best: Match | None = None
+        for s in req.sentences:
+            score = jaccard(pw, words(s.text))
+            if score >= JACCARD_MIN and (best is None or score > best.score):
+                best = Match(
+                    pieceId=piece.id,
+                    sentenceId=s.id,
+                    score=round(score, 3),
+                    why="Shares key words with this idea",
+                )
+        if best:
+            matches.append(best)
+    return matches
+
+
+@router.post("/resolve", response_model=ResolveResponse)
+async def resolve(req: ResolveRequest) -> ResolveResponse:
+    piece_texts = [f"{p.label}. {p.question}" for p in req.pieces]
+    vectors = await embed(piece_texts + [s.text for s in req.sentences]) if req.sentences else None
+    if vectors is None:
+        return ResolveResponse(matches=rules_matches(req), provider="rules")
+
+    pvec, svec = vectors[: len(req.pieces)], vectors[len(req.pieces) :]
+    scores: dict[tuple[str, str], float] = {}
+    pairs: list[tuple[str, str, str, str, str]] = []
+    for piece, pv in zip(req.pieces, pvec):
+        ranked = sorted(
+            ((cosine(pv, sv), s) for sv, s in zip(svec, req.sentences)),
+            key=lambda x: x[0],
+            reverse=True,
+        )[:TOP_PER_PIECE]
+        for score, s in ranked:
+            if score < COSINE_MIN:
+                continue
+            scores[(piece.id, s.id)] = score
+            pairs.append((piece.id, piece.label, piece.question, s.id, s.text))
+    if not pairs:
+        return ResolveResponse(matches=[], provider="embeddings")
+
+    def offline() -> JudgeOut:
+        by_piece = {p.id: words(p.label) for p in req.pieces}
+        by_sentence = {s.id: words(s.text) for s in req.sentences}
+        return JudgeOut(
+            judgments=[
+                Judgment(
+                    pieceId=pid,
+                    sentenceId=sid,
+                    yes=jaccard(by_piece[pid], by_sentence[sid]) >= JACCARD_MIN,
+                    why="Shares key words with this idea",
+                )
+                for pid, _, _, sid, _ in pairs
+            ]
+        )
+
+    verdict, provider = await complete_json(resolve_prompt(pairs), JudgeOut, offline)
+    best: dict[str, Match] = {}
+    for j in verdict.judgments:
+        score = scores.get((j.pieceId, j.sentenceId))
+        if not j.yes or score is None:
+            continue
+        cur = best.get(j.pieceId)
+        if cur is None or score > cur.score:
+            best[j.pieceId] = Match(
+                pieceId=j.pieceId, sentenceId=j.sentenceId, score=round(score, 3), why=j.why
+            )
+    return ResolveResponse(matches=list(best.values()), provider=provider)

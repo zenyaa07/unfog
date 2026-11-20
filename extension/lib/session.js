@@ -43,6 +43,13 @@ export function addBranch(s, { id, kind, title, url, targetPieceId }) {
   log(s, "branch_added", branch);
 }
 
+export function addSource(s, { id, text, url }) {
+  if (s.sources.some((x) => x.id === id)) return;
+  const source = { id, text, url };
+  s.sources.push(source);
+  log(s, "source_added", source);
+}
+
 export function setState(s, pieceId, to, evidence = {}) {
   const piece = findPiece(s, pieceId);
   const from = piece.state;

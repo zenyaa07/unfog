@@ -13,6 +13,7 @@
   --text: #F3ECE3;
   --muted: rgba(220, 230, 255, 0.7);
   --err: #E0634D;
+  --warn: #E0A93B;
   --radius: 12px;
   --radius-lg: 20px;
   --gap: 14px;
@@ -102,6 +103,10 @@ input:focus-visible, .btn:focus-visible { outline: 2px solid var(--text); outlin
   backdrop-filter: blur(16px) saturate(140%);
   font-size: 12px;
 }
+.chip { font-family: inherit; }
 .chip-red { color: var(--err); border-color: var(--err); }
+.chip-yellow { color: var(--warn); border-color: var(--warn); }
+button.chip { cursor: pointer; }
+button.chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
 .trace { margin: 0; padding: 10px var(--pad); font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }

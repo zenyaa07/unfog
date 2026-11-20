@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.routes.resolve import router as resolve_router
 from app.routes.split import router as split_router
 
 load_dotenv()
@@ -22,6 +23,7 @@ app.add_middleware(
 )
 
 app.include_router(split_router)
+app.include_router(resolve_router)
 
 
 @app.get("/health")

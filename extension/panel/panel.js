@@ -1,4 +1,4 @@
-import { createSession, addPieces, toJSON, fromJSON } from "../lib/session.js";
+import { createSession, addPieces, addSource, setState, toJSON, fromJSON } from "../lib/session.js";
 import { post } from "../lib/api.js";
 import { createMap } from "../lib/map3d.js";
 
@@ -32,7 +32,7 @@ function save() {
 function ensureMap() {
   if (map || canvas.hidden) return;
   try {
-    map = createMap(canvas, { compact: true });
+    map = createMap(canvas, { compact: true, onSelect: showSource });
     termsCard.hidden = true;
   } catch {
     canvas.hidden = true;
@@ -49,9 +49,14 @@ function renderTerms() {
       name.textContent = record.term;
       li.append(name);
       for (const piece of session.pieces.filter((p) => p.termId === record.id)) {
-        const chip = document.createElement("span");
+        const linked = piece.state === "yellow" && piece.evidence.at(-1)?.sourceId;
+        const chip = document.createElement(linked ? "button" : "span");
         chip.className = `chip chip-${piece.state}`;
         chip.textContent = piece.label;
+        if (linked) {
+          chip.type = "button";
+          chip.addEventListener("click", () => showSource(piece.id));
+        }
         li.append(chip);
       }
       return li;
@@ -61,6 +66,54 @@ function renderTerms() {
 }
 
 const pending = new Set();
+
+async function showSource(pieceId) {
+  const piece = session?.pieces.find((p) => p.id === pieceId);
+  const sourceId = piece?.state === "yellow" && piece.evidence.at(-1)?.sourceId;
+  const source = sourceId && session.sources.find((x) => x.id === sourceId);
+  if (!source) return;
+  const tabs = await chrome.tabs.query({});
+  const tab = tabs.find((t) => t.url === source.url) ?? tabs.find((t) => t.active);
+  if (tab) chrome.tabs.sendMessage(tab.id, { type: "SHOW_SENTENCE", text: source.text }).catch(() => {});
+}
+
+const resolved = new Set();
+
+async function handleSentences(msg) {
+  const reds = session.pieces.filter((p) => p.state === "red");
+  if (!reds.length || !msg.sentences?.length) return;
+  const key = `${msg.url}|${msg.sentences.map((s) => s.id).join()}|${reds.map((p) => p.id).join()}`;
+  if (resolved.has(key)) return;
+  resolved.add(key);
+  let data;
+  try {
+    data = await post("/resolve", {
+      pieces: reds.map(({ id, label, question }) => ({ id, label, question })),
+      sentences: msg.sentences,
+      url: msg.url,
+    });
+  } catch {
+    resolved.delete(key);
+    return;
+  }
+  let changed = 0;
+  for (const m of data.matches) {
+    const sentence = msg.sentences.find((s) => s.id === m.sentenceId);
+    const piece = session.pieces.find((p) => p.id === m.pieceId);
+    if (!sentence || piece?.state !== "red") continue;
+    addSource(session, { id: sentence.id, text: sentence.text, url: msg.url });
+    setState(session, piece.id, "yellow", { sourceId: sentence.id });
+    changed += 1;
+  }
+  if (changed) {
+    await save();
+    renderTerms();
+    traceEl.textContent = `${changed} piece${changed > 1 ? "s" : ""} turned yellow: this page explains ${changed > 1 ? "them" : "it"}`;
+  } else {
+    traceEl.textContent = "Not covered on this page yet";
+  }
+  if (data.provider === "rules") traceEl.textContent += " (offline mode)";
+}
 
 function unsplit(record) {
   return !session.pieces.some((p) => p.termId === record.id);
@@ -149,8 +202,9 @@ function scheduleSplit(record) {
 }
 
 chrome.runtime.onMessage.addListener((msg) => {
-  if (msg.type !== "CONFUSED" || !session) return;
-  handleConfused(msg);
+  if (!session) return;
+  if (msg.type === "CONFUSED") handleConfused(msg);
+  if (msg.type === "PAGE_SENTENCES") enqueue(() => handleSentences(msg));
 });
 
 retryBtn.addEventListener("click", () => {

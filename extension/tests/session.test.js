@@ -117,3 +117,13 @@ test("restore_from_json", () => {
   assert.equal(r.pieces[0].state, "green");
   assert.equal(s.pieces[0].state, "yellow");
 });
+
+test("addSource stores a source once and logs it", async () => {
+  const { addSource } = await import("../lib/session.js");
+  const s = seeded();
+  addSource(s, { id: "s-1", text: "A sentence.", url: "https://x.test" });
+  addSource(s, { id: "s-1", text: "A sentence.", url: "https://x.test" });
+  assert.equal(s.sources.length, 1);
+  assert.deepEqual(s.sources[0], { id: "s-1", text: "A sentence.", url: "https://x.test" });
+  assert.equal(s.events.filter((e) => e.type === "source_added").length, 1);
+});
