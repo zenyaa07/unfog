@@ -1,4 +1,5 @@
-import { createSession, toJSON, fromJSON } from "../lib/session.js";
+import { createSession, addPieces, toJSON, fromJSON } from "../lib/session.js";
+import { post } from "../lib/api.js";
 
 const screens = {
   start: document.getElementById("screen-start"),
@@ -9,6 +10,10 @@ const startBtn = document.getElementById("start");
 const titleEl = document.getElementById("question-title");
 const termsEl = document.getElementById("terms");
 const traceEl = document.getElementById("trace");
+const retryBtn = document.getElementById("retry");
+
+const TRACE_STEP_MS = 350;
+const FAIL_TEXT = "Couldn't reach Unfog. Try again.";
 
 let session = null;
 
@@ -22,12 +27,51 @@ function save() {
 
 function renderTerms() {
   termsEl.replaceChildren(
-    ...session.terms.map((term) => {
+    ...session.terms.map((record) => {
       const li = document.createElement("li");
-      li.textContent = term;
+      const name = document.createElement("span");
+      name.textContent = record.term;
+      li.append(name);
+      for (const piece of session.pieces.filter((p) => p.termId === record.id)) {
+        const chip = document.createElement("span");
+        chip.className = `chip chip-${piece.state}`;
+        chip.textContent = piece.label;
+        li.append(chip);
+      }
       return li;
     }),
   );
+  retryBtn.hidden = !session.terms.some(unsplit);
+}
+
+function unsplit(record) {
+  return !session.pieces.some((p) => p.termId === record.id);
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function playTrace(lines) {
+  for (const line of lines) {
+    traceEl.textContent = line;
+    await wait(TRACE_STEP_MS);
+  }
+}
+
+async function splitTerm(record, context) {
+  traceEl.textContent = `Splitting "${record.term}"`;
+  retryBtn.hidden = true;
+  let data;
+  try {
+    data = await post("/split", { term: record.term, context, question: session.question });
+  } catch {
+    traceEl.textContent = FAIL_TEXT;
+    retryBtn.hidden = false;
+    return;
+  }
+  await playTrace(data.trace);
+  addPieces(session, record.id, data.pieces);
+  await save();
+  renderTerms();
 }
 
 function openMap() {
@@ -52,12 +96,22 @@ startBtn.addEventListener("click", async () => {
   openMap();
 });
 
-chrome.runtime.onMessage.addListener((msg) => {
+const contexts = new Map();
+
+chrome.runtime.onMessage.addListener(async (msg) => {
   if (msg.type !== "CONFUSED" || !session) return;
-  session.terms.push(msg.term);
+  if (session.terms.some((t) => t.term === msg.term)) return;
+  const record = { id: `t-${session.terms.length + 1}`, term: msg.term, url: msg.url };
+  contexts.set(record.id, msg.context ?? "");
+  session.terms.push(record);
+  await save();
   renderTerms();
-  traceEl.textContent = `Captured: ${msg.term}`;
-  save();
+  await splitTerm(record, contexts.get(record.id));
+});
+
+retryBtn.addEventListener("click", () => {
+  const record = session.terms.find(unsplit);
+  if (record) splitTerm(record, contexts.get(record.id) ?? "");
 });
 
 const stored = await chrome.storage.local.get("session");

@@ -93,6 +93,15 @@ input:focus-visible, .btn:focus-visible { outline: 2px solid var(--text); outlin
 
 .confused { max-height: 30%; overflow: auto; gap: var(--gap-sm); }
 #terms { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--gap-sm); font-size: 13px; }
-#terms li { color: var(--err); overflow-wrap: anywhere; }
+#terms li { color: var(--err); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: var(--gap-sm); align-items: center; }
+.chip {
+  padding: 4px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--edge);
+  background: var(--glass);
+  backdrop-filter: blur(16px) saturate(140%);
+  font-size: 12px;
+}
+.chip-red { color: var(--err); border-color: var(--err); }
 
 .trace { margin: 0; padding: 10px var(--pad); font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
