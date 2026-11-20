@@ -1,6 +1,8 @@
 const MIN_WORDS = 8;
 const MAX_WORDS = 60;
 const MAX_SENTENCES = 400;
+const HIGHLIGHT_MS = 4000;
+const BLOCKS = "p,div,li,h1,h2,h3,h4,h5,h6,td,th,tr,br,section,article,blockquote,pre,ul,ol,header,footer,aside,figcaption,dd,dt";
 
 export function splitSentences(text) {
   return text
@@ -32,41 +34,83 @@ export function buildSentences(text, url) {
   return out;
 }
 
-export function pageSentences(doc) {
-  const root = doc.querySelector("article, main") ?? doc.body;
-  return buildSentences(root.innerText ?? "", doc.location.href);
+// Single source of truth for page text: sentence ids and highlighting both read this flat string.
+export function flatten(pieces) {
+  let flat = "";
+  const map = [];
+  let prevBlock;
+  for (const { text, block, ref } of pieces) {
+    if (flat !== "" && block !== prevBlock && !flat.endsWith(" ")) {
+      flat += " ";
+      map.push(null);
+    }
+    prevBlock = block;
+    for (let i = 0; i < text.length; i++) {
+      if (/\s/.test(text[i])) {
+        if (flat === "" || flat.endsWith(" ")) continue;
+        flat += " ";
+      } else {
+        flat += text[i];
+      }
+      map.push([ref, i]);
+    }
+  }
+  return { flat, map };
 }
 
-const HIGHLIGHT_MS = 4000;
+function root(doc) {
+  return doc.querySelector("article, main") ?? doc.body;
+}
 
-function textNodes(root) {
-  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const nodes = [];
+function domPieces(doc) {
+  const walker = doc.createTreeWalker(root(doc), NodeFilter.SHOW_TEXT);
+  const pieces = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (n.parentElement?.closest("script, style, noscript")) continue;
-    nodes.push(n);
+    const el = n.parentElement;
+    if (!el || el.closest("script, style, noscript")) continue;
+    if (el.checkVisibility && !el.checkVisibility()) continue;
+    pieces.push({ text: n.nodeValue, block: el.closest(BLOCKS), ref: n });
   }
-  return nodes;
+  return pieces;
+}
+
+export function pageSentences(doc) {
+  clearHighlights(doc);
+  return buildSentences(flatten(domPieces(doc)).flat, doc.location.href);
+}
+
+function clearHighlights(doc) {
+  for (const mark of doc.querySelectorAll("mark[data-unfog]")) {
+    const parent = mark.parentNode;
+    mark.replaceWith(...mark.childNodes);
+    parent.normalize();
+  }
+}
+
+function injectStyle(doc) {
+  if (doc.getElementById("unfog-highlight")) return;
+  const style = doc.createElement("style");
+  style.id = "unfog-highlight";
+  style.textContent = `mark[data-unfog] {
+    --unfog-mark-bg: rgba(255, 181, 71, 0.45);
+    --unfog-mark-ring: #3B2A00;
+    --unfog-mark-radius: 4px;
+    background: var(--unfog-mark-bg); color: inherit;
+    outline: 2px solid var(--unfog-mark-ring); outline-offset: 1px; border-radius: var(--unfog-mark-radius);
+  }`;
+  doc.head.appendChild(style);
 }
 
 export function highlightSentence(doc, text) {
-  const root = doc.querySelector("article, main") ?? doc.body;
-  const spans = [];
-  let flat = "";
-  for (const node of textNodes(root)) {
-    const raw = node.nodeValue;
-    for (let i = 0; i < raw.length; i++) {
-      const isSpace = /\s/.test(raw[i]);
-      if (isSpace && (flat.endsWith(" ") || flat === "")) continue;
-      flat += isSpace ? " " : raw[i];
-      spans.push([node, i]);
-    }
-  }
+  clearHighlights(doc);
+  const { flat, map } = flatten(domPieces(doc));
   const at = flat.indexOf(text);
   if (at < 0) return false;
+  injectStyle(doc);
   const parts = new Map();
   for (let k = at; k < at + text.length; k++) {
-    const [node, i] = spans[k];
+    if (!map[k]) continue;
+    const [node, i] = map[k];
     const range = parts.get(node);
     if (range) range[1] = i + 1;
     else parts.set(node, [i, i + 1]);
@@ -78,8 +122,6 @@ export function highlightSentence(doc, text) {
     r.setEnd(node, end);
     const mark = doc.createElement("mark");
     mark.dataset.unfog = "1";
-    mark.style.cssText =
-      "background:rgba(255,255,255,0.42);backdrop-filter:blur(16px) saturate(140%);box-shadow:0 0 0 2px rgba(255,255,255,0.85);border-radius:6px;color:inherit;";
     r.surroundContents(mark);
     marks.unshift(mark);
   }

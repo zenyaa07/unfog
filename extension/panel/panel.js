@@ -137,9 +137,13 @@ async function showSource(pieceId) {
   const sourceId = piece?.state === "yellow" && piece.evidence.at(-1)?.sourceId;
   const source = sourceId && session.sources.find((x) => x.id === sourceId);
   if (!source) return;
+  const bare = (u) => (u ?? "").split("#")[0];
   const tabs = await chrome.tabs.query({});
-  const tab = tabs.find((t) => t.url === source.url) ?? tabs.find((t) => t.active);
-  if (tab) chrome.tabs.sendMessage(tab.id, { type: "SHOW_SENTENCE", text: source.text }).catch(() => {});
+  const tab = tabs.find((t) => bare(t.url) === bare(source.url));
+  const found = tab
+    ? await chrome.tabs.sendMessage(tab.id, { type: "SHOW_SENTENCE", text: source.text }).catch(() => false)
+    : false;
+  if (!found) traceEl.textContent = "Couldn't find that sentence on this page";
 }
 
 const resolved = new Set();
@@ -177,7 +181,7 @@ async function handleSentences(msg) {
   } else {
     traceEl.textContent = "Not covered on this page yet";
   }
-  if (data.provider === "rules") traceEl.textContent += " (offline mode)";
+  if (data.provider === "rules") traceEl.textContent = `${data.trace?.[0] ?? "AI unavailable, matched by shared keywords"}. ${traceEl.textContent}`;
 }
 
 function unsplit(record) {
@@ -206,6 +210,8 @@ async function splitTerm(record) {
   addPieces(session, record.id, data.pieces);
   await save();
   renderTerms();
+  const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (active) chrome.tabs.sendMessage(active.id, { type: "RESEND_SENTENCES" }).catch(() => {});
 }
 
 function openMap() {

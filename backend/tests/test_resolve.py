@@ -94,6 +94,19 @@ def test_resolve_embeddings_down_uses_rules(monkeypatch):
     data = client.post("/resolve", json=body).json()
     assert data["provider"] == "rules"
     assert [(m["pieceId"], m["sentenceId"]) for m in data["matches"]] == [("p1", "s1")]
+    assert data["trace"] == ["AI unavailable, matched by shared keywords"]
+
+
+def test_resolve_rules_overlap_is_share_of_piece_words(monkeypatch):
+    async def none(texts):
+        return None
+
+    monkeypatch.setattr(resolve_route, "embed", none)
+    long_sentence = "Hash tables are only one of many topics covered by this long and rambling tutorial on computing."
+    one_of_five_words = {**BODY, "sentences": [{"id": "s1", "text": long_sentence}]}
+    assert client.post("/resolve", json=one_of_five_words).json()["matches"] == []
+    two_of_five_words = {**BODY, "sentences": [{"id": "s1", "text": long_sentence + " Chaining helps."}]}
+    assert len(client.post("/resolve", json=two_of_five_words).json()["matches"]) == 1
 
 
 def test_resolve_rules_no_overlap(monkeypatch):
@@ -102,7 +115,8 @@ def test_resolve_rules_no_overlap(monkeypatch):
 
     monkeypatch.setattr(resolve_route, "embed", none)
     data = client.post("/resolve", json=BODY).json()
-    assert data == {"matches": [], "provider": "rules"}
+    assert data["matches"] == [] and data["provider"] == "rules"
+    assert data["trace"] == ["AI unavailable, matched by shared keywords"]
 
 
 def test_resolve_one_match_per_piece(monkeypatch):

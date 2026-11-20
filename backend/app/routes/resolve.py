@@ -12,7 +12,8 @@ from app.routes.split import STOPWORDS
 router = APIRouter()
 
 COSINE_MIN = 0.55
-JACCARD_MIN = 0.3
+OVERLAP_MIN = 0.3
+OFFLINE_TRACE = "AI unavailable, matched by shared keywords"
 TOP_PER_PIECE = 3
 
 
@@ -54,6 +55,7 @@ class Match(BaseModel):
 class ResolveResponse(BaseModel):
     matches: list[Match]
     provider: str
+    trace: list[str] = []
 
 
 def cosine(a: list[float], b: list[float]) -> float:
@@ -67,18 +69,18 @@ def words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in STOPWORDS}
 
 
-def jaccard(a: set[str], b: set[str]) -> float:
-    return len(a & b) / len(a | b) if a | b else 0.0
+def overlap(piece_words: set[str], sentence_words: set[str]) -> float:
+    return len(piece_words & sentence_words) / len(piece_words) if piece_words else 0.0
 
 
 def rules_matches(req: ResolveRequest) -> list[Match]:
     matches: list[Match] = []
     for piece in req.pieces:
-        pw = words(piece.label)
+        pw = words(f"{piece.label} {piece.question}")
         best: Match | None = None
         for s in req.sentences:
-            score = jaccard(pw, words(s.text))
-            if score >= JACCARD_MIN and (best is None or score > best.score):
+            score = overlap(pw, words(s.text))
+            if score >= OVERLAP_MIN and (best is None or score > best.score):
                 best = Match(
                     pieceId=piece.id,
                     sentenceId=s.id,
@@ -95,7 +97,7 @@ async def resolve(req: ResolveRequest) -> ResolveResponse:
     piece_texts = [f"{p.label}. {p.question}" for p in req.pieces]
     vectors = await embed(piece_texts + [s.text for s in req.sentences]) if req.sentences else None
     if vectors is None:
-        return ResolveResponse(matches=rules_matches(req), provider="rules")
+        return ResolveResponse(matches=rules_matches(req), provider="rules", trace=[OFFLINE_TRACE])
 
     pvec, svec = vectors[: len(req.pieces)], vectors[len(req.pieces) :]
     scores: dict[tuple[str, str], float] = {}
@@ -115,14 +117,14 @@ async def resolve(req: ResolveRequest) -> ResolveResponse:
         return ResolveResponse(matches=[], provider="embeddings")
 
     def offline() -> JudgeOut:
-        by_piece = {p.id: words(p.label) for p in req.pieces}
+        by_piece = {p.id: words(f"{p.label} {p.question}") for p in req.pieces}
         by_sentence = {s.id: words(s.text) for s in req.sentences}
         return JudgeOut(
             judgments=[
                 Judgment(
                     pieceId=pid,
                     sentenceId=sid,
-                    yes=jaccard(by_piece[pid], by_sentence[sid]) >= JACCARD_MIN,
+                    yes=overlap(by_piece[pid], by_sentence[sid]) >= OVERLAP_MIN,
                     why="Shares key words with this idea",
                 )
                 for pid, _, _, sid, _ in pairs
@@ -140,4 +142,6 @@ async def resolve(req: ResolveRequest) -> ResolveResponse:
             best[j.pieceId] = Match(
                 pieceId=j.pieceId, sentenceId=j.sentenceId, score=round(score, 3), why=j.why
             )
-    return ResolveResponse(matches=list(best.values()), provider=provider)
+    return ResolveResponse(
+        matches=list(best.values()), provider=provider, trace=[OFFLINE_TRACE] if provider == "rules" else []
+    )

@@ -1,3 +1,4 @@
+import asyncio
 import os
 from urllib.parse import quote_plus
 
@@ -68,14 +69,11 @@ async def directions(req: DirectionsRequest) -> DirectionsResponse:
     others = [p for p in req.pieces if p.id != reddest]
     by_id = {p.id: p for p in req.pieces}
     targets = [reddest] + [p.id for p in others]
+    chosen = [(kind, by_id[targets[i % len(targets)]]) for i, kind in enumerate(KINDS)]
+    queries = [query_for(kind, t.label, req.question) for kind, t in chosen]
+    hits = await asyncio.gather(*(tavily(q) for q in queries))
     out: list[Direction] = []
-    for i, kind in enumerate(KINDS):
-        target = by_id[targets[i % len(targets)]]
-        query = query_for(kind, target.label, req.question)
-        hit = await tavily(query)
-        if hit:
-            title, url, snippet = hit
-        else:
-            title, url, snippet = f"Search: {query}", f"{WIKI_URL}{quote_plus(query)}", ""
+    for (kind, target), query, hit in zip(chosen, queries, hits):
+        title, url, snippet = hit or (f"Search: {query}", f"{WIKI_URL}{quote_plus(query)}", "")
         out.append(Direction(kind=kind, title=title, url=url, snippet=snippet, targetPieceId=target.id))
     return DirectionsResponse(directions=out)

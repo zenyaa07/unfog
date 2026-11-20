@@ -95,16 +95,13 @@ document.addEventListener("mousedown", (e) => {
   if (host && e.target !== host) hideButton();
 });
 
-let lastKey = "";
 let idleTimer = null;
 
 async function sendSentences() {
   if (!recording) return;
   const { pageSentences } = await import(chrome.runtime.getURL("lib/sentences.js"));
   const sentences = pageSentences(document);
-  const key = sentences.map((s) => s.id).join();
-  if (!sentences.length || key === lastKey) return;
-  lastKey = key;
+  if (!sentences.length) return;
   chrome.runtime.sendMessage({ type: "PAGE_SENTENCES", url: location.href, sentences });
 }
 
@@ -118,13 +115,17 @@ window.addEventListener(
   { passive: true },
 );
 
-chrome.runtime.onMessage.addListener((msg) => {
+chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
   if (msg.type === "START") {
     recording = true;
     sendSentences();
   }
+  if (msg.type === "RESEND_SENTENCES") sendSentences();
   if (msg.type === "SHOW_SENTENCE") {
-    import(chrome.runtime.getURL("lib/sentences.js")).then((m) => m.highlightSentence(document, msg.text));
+    import(chrome.runtime.getURL("lib/sentences.js"))
+      .then((m) => respond(m.highlightSentence(document, msg.text)))
+      .catch(() => respond(false));
+    return true;
   }
 });
 
