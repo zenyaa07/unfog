@@ -110,3 +110,7 @@ button.chip { cursor: pointer; }
 button.chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
 .trace { margin: 0; padding: 10px var(--pad); font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+
+.directions { display: flex; gap: var(--gap-sm); }
+.directions .btn { flex: 1; padding: 8px 10px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.directions .btn:disabled { cursor: default; }

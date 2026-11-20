@@ -1,4 +1,4 @@
-import { createSession, addPieces, addSource, setState, toJSON, fromJSON } from "../lib/session.js";
+import { createSession, addPieces, addSource, addBranch, setState, reddest, toJSON, fromJSON } from "../lib/session.js";
 import { post } from "../lib/api.js";
 import { createMap } from "../lib/map3d.js";
 
@@ -14,6 +14,7 @@ const traceEl = document.getElementById("trace");
 const retryBtn = document.getElementById("retry");
 const canvas = document.getElementById("map");
 const termsCard = document.getElementById("terms-card");
+const directionsEl = document.getElementById("directions");
 
 const TRACE_STEP_MS = 350;
 const FAIL_TEXT = "Couldn't reach Unfog. Try again.";
@@ -63,9 +64,73 @@ function renderTerms() {
     }),
   );
   retryBtn.hidden = !session.terms.some((t) => unsplit(t) && !pending.has(t.id));
+  refreshDirections();
 }
 
 const pending = new Set();
+
+const KIND_LABELS = { deeper: "Go deeper", connect: "Connect", real_world: "Real world" };
+let directions = [];
+let directionsKey = "";
+
+function branchId(d) {
+  return `b-${d.kind}-${d.targetPieceId}`;
+}
+
+function renderDirections() {
+  directionsEl.hidden = !directions.length;
+  directionsEl.replaceChildren(
+    ...directions.map((d) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn";
+      btn.textContent = KIND_LABELS[d.kind];
+      btn.title = d.title;
+      btn.disabled = session.branches.some((b) => b.id === branchId(d));
+      btn.addEventListener("click", () => openDirection(d));
+      return btn;
+    }),
+  );
+}
+
+async function openDirection(d) {
+  if (/^https?:\/\//.test(d.url)) chrome.tabs.create({ url: d.url });
+  addBranch(session, {
+    id: branchId(d),
+    kind: d.kind,
+    title: d.title,
+    url: d.url,
+    targetPieceId: d.targetPieceId,
+  });
+  await save();
+  renderTerms();
+  renderDirections();
+}
+
+async function refreshDirections() {
+  const target = reddest(session);
+  if (!target) {
+    directions = [];
+    directionsKey = "";
+    renderDirections();
+    return;
+  }
+  const key = `${target}|${session.pieces.length}`;
+  if (key === directionsKey) return;
+  directionsKey = key;
+  try {
+    const data = await post("/directions", {
+      question: session.question,
+      pieces: session.pieces.map(({ id, label, question }) => ({ id, label, question })),
+      reddestPieceId: target,
+    });
+    directions = data.directions;
+  } catch {
+    directionsKey = "";
+    return;
+  }
+  renderDirections();
+}
 
 async function showSource(pieceId) {
   const piece = session?.pieces.find((p) => p.id === pieceId);
