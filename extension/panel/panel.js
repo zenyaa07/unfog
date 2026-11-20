@@ -1,5 +1,6 @@
 import { createSession, addPieces, toJSON, fromJSON } from "../lib/session.js";
 import { post } from "../lib/api.js";
+import { createMap } from "../lib/map3d.js";
 
 const screens = {
   start: document.getElementById("screen-start"),
@@ -11,11 +12,14 @@ const titleEl = document.getElementById("question-title");
 const termsEl = document.getElementById("terms");
 const traceEl = document.getElementById("trace");
 const retryBtn = document.getElementById("retry");
+const canvas = document.getElementById("map");
+const termsCard = document.getElementById("terms-card");
 
 const TRACE_STEP_MS = 350;
 const FAIL_TEXT = "Couldn't reach Unfog. Try again.";
 
 let session = null;
+let map = null;
 
 function show(name) {
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
@@ -25,7 +29,19 @@ function save() {
   return chrome.storage.local.set({ session: toJSON(session) });
 }
 
+function ensureMap() {
+  if (map || canvas.hidden) return;
+  try {
+    map = createMap(canvas, { compact: true });
+    termsCard.hidden = true;
+  } catch {
+    canvas.hidden = true;
+    termsCard.hidden = false;
+  }
+}
+
 function renderTerms() {
+  map?.update(session);
   termsEl.replaceChildren(
     ...session.terms.map((record) => {
       const li = document.createElement("li");
@@ -76,8 +92,9 @@ async function splitTerm(record) {
 
 function openMap() {
   titleEl.textContent = session.question;
-  renderTerms();
   show("map");
+  ensureMap();
+  renderTerms();
 }
 
 startBtn.disabled = true;
