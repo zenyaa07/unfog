@@ -27,15 +27,20 @@ const FPS_MIN = 30;
 const SIZES = { term: 0.55, piece: 0.32, branch: 0.2 };
 
 const LABEL_CSS = `
-.map3d-labels { position: absolute; border-radius: inherit; pointer-events: none; overflow: hidden; }
+.map3d-labels {
+  --map-label-text: #F3ECE3; --map-label-bg: rgba(7, 10, 22, 0.55); --map-label-edge: rgba(255, 255, 255, 0.18);
+  --map-label-focus: rgba(140, 170, 255, 0.9); --map-label-pad-y: 3px; --map-label-pad-x: 8px;
+  --map-label-radius: 999px; --map-label-blur: 8px;
+  position: absolute; border-radius: inherit; pointer-events: none; overflow: hidden; }
 .map3d-label {
-  position: absolute; left: 0; top: 0; padding: 3px 8px; border-radius: 999px;
-  font: 500 11px/1.3 "Inter", system-ui, sans-serif; color: #F3ECE3; white-space: nowrap;
-  background: rgba(7, 10, 22, 0.55); border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  position: absolute; left: 0; top: 0; padding: var(--map-label-pad-y) var(--map-label-pad-x); border-radius: var(--map-label-radius);
+  font: 500 11px/1.3 "Inter", system-ui, sans-serif; color: var(--map-label-text); white-space: nowrap;
+  background: var(--map-label-bg); border: 1px solid var(--map-label-edge);
+  backdrop-filter: blur(var(--map-label-blur)); -webkit-backdrop-filter: blur(var(--map-label-blur));
   opacity: 0; transition: opacity 200ms ease; will-change: transform;
 }
 .map3d-label.is-visible { opacity: 1; }
+.map3d-label:focus-visible { opacity: 1; outline: 2px solid var(--map-label-focus); outline-offset: 2px; }
 .map3d-label.is-term { font-weight: 600; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .map3d-label { transition: none; } }
 `;
@@ -84,9 +89,9 @@ function starfield() {
   return new THREE.Points(geo, mat);
 }
 
-function webglAvailable(canvas) {
+function webglAvailable() {
   try {
-    return !!(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+    return !!document.createElement("canvas").getContext("webgl2");
   } catch {
     return false;
   }
@@ -94,7 +99,7 @@ function webglAvailable(canvas) {
 
 export function createMap(canvas, opts = {}) {
   const compact = !!opts.compact;
-  if (!webglAvailable(canvas)) throw new Error("WebGL unavailable");
+  if (!webglAvailable()) throw new Error("WebGL unavailable");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   injectCss();
 
@@ -144,6 +149,8 @@ export function createMap(canvas, opts = {}) {
   const nodes = new Map();
   let lastChanged = null;
   let hovered = null;
+  let focused = null;
+  let pinned = null;
   let flight = null;
 
   function resize() {
@@ -151,18 +158,24 @@ export function createMap(canvas, opts = {}) {
     const h = canvas.clientHeight || 1;
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
-    bloom.resolution.set(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    placeOverlay();
+  }
+  function placeOverlay() {
+    const c = canvas.getBoundingClientRect();
+    const hr = host.getBoundingClientRect();
     Object.assign(overlay.style, {
-      left: `${canvas.offsetLeft}px`,
-      top: `${canvas.offsetTop}px`,
-      width: `${w}px`,
-      height: `${h}px`,
+      left: `${c.left - hr.left - host.clientLeft + host.scrollLeft}px`,
+      top: `${c.top - hr.top - host.clientTop + host.scrollTop}px`,
+      width: `${c.width}px`,
+      height: `${c.height}px`,
     });
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  const hostObserver = new ResizeObserver(placeOverlay);
+  hostObserver.observe(host);
   resize();
 
   function makeNode(id, kind, label, color, from, now) {
@@ -179,6 +192,11 @@ export function createMap(canvas, opts = {}) {
     const el = document.createElement("div");
     el.className = `map3d-label${kind === "term" ? " is-term" : ""}`;
     el.textContent = label;
+    if (kind !== "term") {
+      el.tabIndex = 0;
+      el.addEventListener("focus", () => (focused = id));
+      el.addEventListener("blur", () => focused === id && (focused = null));
+    }
     overlay.append(el);
     return {
       id, kind, mesh, el, sprite,
@@ -283,7 +301,7 @@ export function createMap(canvas, opts = {}) {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     for (const node of nodes.values()) {
-      const show = node.kind === "term" || !compact || node.id === hovered || node.id === lastChanged;
+      const show = node.kind === "term" || !compact || node.id === hovered || node.id === focused || node.id === lastChanged;
       node.mesh.getWorldPosition(v).project(camera);
       const onScreen = v.z < 1 && Math.abs(v.x) <= 1.1 && Math.abs(v.y) <= 1.1;
       node.el.classList.toggle("is-visible", show && onScreen && node.mesh.scale.x > 0.05);
@@ -337,22 +355,31 @@ export function createMap(canvas, opts = {}) {
       fromTarget: controls.target.clone(),
       toTarget: target,
     };
+    pinned = id;
   }
+  controls.addEventListener("start", () => (pinned = null));
 
   function setCameraPath(points, durationMs) {
     if (!points?.length) return;
     const pts = points.map((p) => (Array.isArray(p) ? new THREE.Vector3(...p) : new THREE.Vector3(p.x, p.y, p.z)));
     if (pts.length === 1) pts.unshift(camera.position.clone());
+    pinned = null;
     flight = { at: performance.now(), ms: reduced ? 0 : durationMs, curve: new THREE.CatmullRomCurve3(pts) };
   }
 
   let frames = 0;
   let windowStart = performance.now();
+  let windowsSeen = 0;
+  let slowWindows = 0;
   function checkFps(now) {
     if (!compact || !bloomOn) return;
     frames++;
     if (now - windowStart < FPS_WINDOW_MS) return;
-    if ((frames * 1000) / (now - windowStart) < FPS_MIN) bloomOn = false;
+    // The first window includes shader compile and startup jank, so it never counts.
+    if (windowsSeen++ > 0) {
+      slowWindows = (frames * 1000) / (now - windowStart) < FPS_MIN ? slowWindows + 1 : 0;
+      if (slowWindows >= 2) bloomOn = false;
+    }
     frames = 0;
     windowStart = now;
   }
@@ -361,7 +388,7 @@ export function createMap(canvas, opts = {}) {
   let raf = 0;
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    if (document.hidden) {
+    if (document.hidden || canvas.offsetParent === null) {
       last = now;
       windowStart = now;
       frames = 0;
@@ -369,7 +396,7 @@ export function createMap(canvas, opts = {}) {
     }
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
-    if (!reduced && !flight) root.rotation.y += DRIFT_RAD_PER_S * dt;
+    if (!reduced && !flight && !pinned) root.rotation.y += DRIFT_RAD_PER_S * dt;
     stars.rotation.y += reduced ? 0 : DRIFT_RAD_PER_S * 0.3 * dt;
     for (const node of nodes.values()) stepNode(node, now);
     stepFlight(now);
@@ -386,6 +413,7 @@ export function createMap(canvas, opts = {}) {
   function dispose() {
     cancelAnimationFrame(raf);
     observer.disconnect();
+    hostObserver.disconnect();
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerleave", onPointerLeave);
     controls.dispose();
@@ -400,6 +428,7 @@ export function createMap(canvas, opts = {}) {
     edgeMat.dispose();
     stars.geometry.dispose();
     stars.material.dispose();
+    bloom.dispose();
     composer.dispose();
     renderer.dispose();
     overlay.remove();
