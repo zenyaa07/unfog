@@ -8,6 +8,7 @@ from app.routes.directions import router as directions_router
 from app.routes.explainer import router as explainer_router
 from app.routes.resolve import router as resolve_router
 from app.routes.split import router as split_router
+from app.routes.til import router as til_router
 from app.routes.tutor import router as tutor_router
 
 load_dotenv()
@@ -30,6 +31,7 @@ app.include_router(resolve_router)
 app.include_router(directions_router)
 app.include_router(tutor_router)
 app.include_router(explainer_router)
+app.include_router(til_router)
 
 
 @app.get("/health")

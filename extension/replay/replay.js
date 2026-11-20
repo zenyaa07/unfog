@@ -1,6 +1,8 @@
 import { createMap } from "../lib/map3d.js";
 import { layoutPositions } from "../lib/layout.js";
 import { getAudio } from "../lib/audiostore.js";
+import { post } from "../lib/api.js";
+import { loadTil } from "../lib/til.js";
 import { buildPath, replaySnapshots, TOTAL_MS } from "../lib/camera_path.js";
 
 const stage = document.getElementById("stage");
@@ -129,6 +131,12 @@ async function play(session, map, clips) {
   await wait(reduced ? 0 : OUTRO_MS);
   stage.classList.add("dim");
   endCard.hidden = false;
+  loadTil(document.getElementById("til-root"), session, post, {
+    onClose: () => {
+      endCard.hidden = true;
+      stage.classList.remove("dim");
+    },
+  });
 }
 
 const { session, error } = await loadSession();

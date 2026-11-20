@@ -1,0 +1,70 @@
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+
+from app.llm import complete_json
+from app.prompts import til_prompt
+
+router = APIRouter()
+
+LINE_MAX = 120
+MAX_LINES = 5
+
+
+class GreenPiece(BaseModel):
+    label: str = Field(min_length=1, max_length=60)
+    sourceId: str = Field(min_length=1, max_length=64)
+    sourceText: str = Field(min_length=1, max_length=600)
+    url: str = Field(default="", max_length=2000)
+    transcript: str = Field(default="", max_length=2000)
+
+
+class TilRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=300)
+    greenPieces: list[GreenPiece] = Field(max_length=20)
+    redPieces: list[str] = Field(default=[], max_length=20)
+
+
+class LlmLine(BaseModel):
+    text: str = Field(min_length=1, max_length=400)
+    sourceId: str = Field(min_length=1, max_length=64)
+
+
+class LlmCard(BaseModel):
+    lines: list[LlmLine] = Field(max_length=20)
+
+
+class Line(BaseModel):
+    text: str
+    sourceId: str
+
+
+class TilResponse(BaseModel):
+    lines: list[Line]
+    stillRed: list[str]
+    provider: str
+
+
+def clip(text: str, n: int = LINE_MAX) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
+
+
+def rules_lines(req: TilRequest) -> list[Line]:
+    return [Line(text=clip(f"{p.label}: {p.sourceText}"), sourceId=p.sourceId) for p in req.greenPieces[:MAX_LINES]]
+
+
+def traced_lines(req: TilRequest, card: LlmCard) -> list[Line]:
+    known = {p.sourceId for p in req.greenPieces}
+    kept = [Line(text=clip(l.text), sourceId=l.sourceId) for l in card.lines if l.sourceId in known]
+    return kept[:MAX_LINES]
+
+
+@router.post("/til", response_model=TilResponse)
+async def til(req: TilRequest) -> TilResponse:
+    if not req.greenPieces:
+        return TilResponse(lines=[], stillRed=req.redPieces, provider="rules")
+    card, provider = await complete_json(til_prompt(req), LlmCard, lambda: LlmCard(lines=[]))
+    lines = traced_lines(req, card)
+    if not lines:
+        lines, provider = rules_lines(req), "rules"
+    return TilResponse(lines=lines, stillRed=req.redPieces, provider=provider)

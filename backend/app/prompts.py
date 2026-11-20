@@ -81,3 +81,22 @@ def explainer_prompt(piece_label: str, source_sentence: str, missing_piece: str 
         '"color": str, "position": [x, y, z]}], "moves": [{"actorId": str, "to": [x, y, z], '
         '"ms": int}]}]}'
     )
+
+
+def til_prompt(req) -> str:
+    items = "\n".join(
+        f'- sourceId "{p.sourceId}" | idea: {p.label} | source sentence: "{p.sourceText}" | '
+        f'student said: "{p.transcript}"'
+        for p in req.greenPieces
+    )
+    return (
+        "You write a Today I Learnt card for a first-year student.\n"
+        f"Their question: {req.question}\n"
+        f"Ideas they explained out loud, each with the source sentence they read:\n{items}\n"
+        "Write one line per idea, at most 5 lines, each at most 120 characters, in the student's "
+        "own voice (\"I learnt that...\"). Base each line on what the student said and keep it "
+        "true to the source sentence. Do not add facts that are not in the source sentence. "
+        "Each line must carry the sourceId of the idea it comes from, exactly as given.\n"
+        "Return JSON only:\n"
+        '{"lines": [{"text": str, "sourceId": str}]}'
+    )
