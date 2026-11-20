@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unfog</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <main id="screen-start" class="screen" hidden>
+    <section class="glass card">
+      <h1>Unfog</h1>
+      <label for="question">What are you trying to understand?</label>
+      <input id="question" type="text" autocomplete="off" placeholder="e.g. How does backpropagation work?">
+      <button id="start" class="btn" type="button">Start</button>
+    </section>
+  </main>
+
+  <main id="screen-map" class="screen" hidden>
+    <header class="topbar">
+      <p id="question-title" class="title"></p>
+      <button id="end" class="btn" type="button">End</button>
+    </header>
+    <canvas id="map"></canvas>
+    <section class="glass card confused">
+      <h2>Confused terms</h2>
+      <ul id="terms"></ul>
+    </section>
+    <p id="trace" class="glass trace" aria-live="polite">Waiting for your first selection</p>
+  </main>
+
+  <script type="module" src="panel.js"></script>
+</body>
+</html>
