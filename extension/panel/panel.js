@@ -57,12 +57,12 @@ async function playTrace(lines) {
   }
 }
 
-async function splitTerm(record, context) {
+async function splitTerm(record) {
   traceEl.textContent = `Splitting "${record.term}"`;
   retryBtn.hidden = true;
   let data;
   try {
-    data = await post("/split", { term: record.term, context, question: session.question });
+    data = await post("/split", { term: record.term, context: record.context ?? "", question: session.question });
   } catch {
     traceEl.textContent = FAIL_TEXT;
     retryBtn.hidden = false;
@@ -96,22 +96,35 @@ startBtn.addEventListener("click", async () => {
   openMap();
 });
 
-const contexts = new Map();
+let queue = Promise.resolve();
 
-chrome.runtime.onMessage.addListener(async (msg) => {
-  if (msg.type !== "CONFUSED" || !session) return;
+function enqueue(task) {
+  queue = queue.then(task, task);
+  return queue;
+}
+
+async function handleConfused(msg) {
   if (session.terms.some((t) => t.term === msg.term)) return;
-  const record = { id: `t-${session.terms.length + 1}`, term: msg.term, url: msg.url };
-  contexts.set(record.id, msg.context ?? "");
+  const record = {
+    id: `t-${session.terms.length + 1}`,
+    term: msg.term,
+    url: msg.url,
+    context: msg.context ?? "",
+  };
   session.terms.push(record);
   await save();
   renderTerms();
-  await splitTerm(record, contexts.get(record.id));
+  await enqueue(() => splitTerm(record));
+}
+
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg.type !== "CONFUSED" || !session) return;
+  handleConfused(msg);
 });
 
 retryBtn.addEventListener("click", () => {
   const record = session.terms.find(unsplit);
-  if (record) splitTerm(record, contexts.get(record.id) ?? "");
+  if (record) enqueue(() => splitTerm(record));
 });
 
 const stored = await chrome.storage.local.get("session");

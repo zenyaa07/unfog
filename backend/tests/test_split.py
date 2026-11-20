@@ -51,6 +51,7 @@ def test_split_rules_fallback(monkeypatch):
     assert 1 <= len(data["pieces"]) <= 3
     assert all(p["label"].startswith("What is ") and len(p["label"]) <= 40 for p in data["pieces"])
     assert any("local rules" in line for line in data["trace"])
+    assert sum("no usable answer" in line for line in data["trace"]) == 2
 
 
 def test_split_rules_fallback_minimum_one_piece(monkeypatch):
@@ -60,3 +61,14 @@ def test_split_rules_fallback_minimum_one_piece(monkeypatch):
     monkeypatch.setattr(split_route, "complete_json", fake)
     data = client.post("/split", json={**BODY, "term": "the", "context": ""}).json()
     assert len(data["pieces"]) == 1
+
+
+def test_split_groq_trace_mentions_gemini_failure(monkeypatch):
+    async def fake(prompt, schema, rules_fallback, **kwargs):
+        out = schema(pieces=[{"label": f"I{i}", "question": "q"} for i in range(3)])
+        return out, "groq"
+
+    monkeypatch.setattr(split_route, "complete_json", fake)
+    trace = client.post("/split", json=BODY).json()["trace"]
+    assert any("no usable answer" in line for line in trace)
+    assert any("for sub-ideas" in line for line in trace)

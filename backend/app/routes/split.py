@@ -111,7 +111,12 @@ async def split(req: SplitRequest) -> SplitResponse:
         lambda: rules_split(req.term, req.context),
     )
     if provider == "rules":
-        trace.append("AI unavailable, split with local rules")
+        trace.append(f"Asked {model_for('gemini')}, no usable answer")
+        trace.append(f"Asked {model_for('groq')}, no usable answer")
+        trace.append("Split with local rules")
+    elif provider == "groq":
+        trace.append(f"Asked {model_for('gemini')}, no usable answer")
+        trace.append(f"Asked {model_for('groq')} for sub-ideas")
     else:
         trace.append(f"Asked {model_for(provider)} for sub-ideas")
     base = slug(req.term)
