@@ -32,3 +32,11 @@ test("contextAround returns up to 2 sentences each side", () => {
 test("contextAround returns empty string when the term is absent", () => {
   assert.equal(contextAround("missing", "Some page text."), "");
 });
+
+test("contextAround uses the offset to pick the right repeated occurrence", () => {
+  const page = "Alpha has foo. Beta is next. Gamma is between. Delta is here. Epsilon has foo. Zeta ends.";
+  const second = page.lastIndexOf("foo");
+  const out = contextAround("foo", page, second);
+  assert.ok(out.startsWith("Gamma"));
+  assert.ok(!out.includes("Alpha"));
+});

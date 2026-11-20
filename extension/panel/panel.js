@@ -64,6 +64,7 @@ const stored = await chrome.storage.local.get("session");
 if (stored.session) {
   session = fromJSON(stored.session);
   session.terms ??= [];
+  chrome.runtime.sendMessage({ type: "START" });
   openMap();
 } else {
   show("start");

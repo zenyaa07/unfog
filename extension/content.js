@@ -1,3 +1,7 @@
+(() => {
+if (window.__unfogLoaded) return;
+window.__unfogLoaded = true;
+
 let recording = false;
 let selection = null;
 let host = null;
@@ -8,6 +12,14 @@ function inEditable() {
   return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
 }
 
+function loadFont() {
+  if (document.getElementById("unfog-font")) return;
+  const style = document.createElement("style");
+  style.id = "unfog-font";
+  style.textContent = `@font-face { font-family: "UnfogInter"; font-weight: 300 600; src: url("${chrome.runtime.getURL("fonts/Inter.woff2")}") format("woff2"); }`;
+  document.head.appendChild(style);
+}
+
 function hideButton() {
   host?.remove();
   host = null;
@@ -15,6 +27,7 @@ function hideButton() {
 
 function showButton(rect) {
   hideButton();
+  loadFont();
   host = document.createElement("div");
   host.style.cssText = "all:initial;position:absolute;z-index:2147483647;";
   host.style.top = `${window.scrollY + rect.bottom + 8}px`;
@@ -22,23 +35,33 @@ function showButton(rect) {
   const root = host.attachShadow({ mode: "closed" });
   root.innerHTML = `
     <style>
+      :host {
+        --font: "UnfogInter", system-ui, sans-serif;
+        --text: #F3ECE3;
+        --edge: rgba(255, 255, 255, 0.85);
+        --bg: rgba(27, 35, 64, 0.82);
+        --bg-hover: rgba(27, 35, 64, 0.95);
+        --radius: 12px;
+        --pad-y: 9px;
+        --pad-x: 14px;
+      }
       button {
-        font: 500 13px/1 system-ui, sans-serif; color: #F3ECE3; cursor: pointer;
-        padding: 9px 14px; border-radius: 12px;
-        border: 1px solid rgba(255,255,255,0.85); background: rgba(27,35,64,0.82);
+        font: 500 13px/1 var(--font); color: var(--text); cursor: pointer;
+        padding: var(--pad-y) var(--pad-x); border-radius: var(--radius);
+        border: 1px solid var(--edge); background: var(--bg);
         backdrop-filter: blur(16px) saturate(140%);
       }
-      button:hover { background: rgba(27,35,64,0.95); }
+      button:hover { background: var(--bg-hover); }
     </style>
     <button type="button">I don't get this</button>`;
   const btn = root.querySelector("button");
   btn.addEventListener("mousedown", (e) => e.preventDefault());
   btn.addEventListener("click", () => {
-    const { term, contextAround } = selection;
+    const { term, contextAround, pageText, offset } = selection;
     chrome.runtime.sendMessage({
       type: "CONFUSED",
       term,
-      context: contextAround(term, document.body.innerText),
+      context: contextAround(term, pageText, offset),
       url: location.href,
     });
     hideButton();
@@ -55,8 +78,13 @@ async function onSelect() {
     hideButton();
     return;
   }
-  selection = { term, contextAround };
-  showButton(sel.getRangeAt(0).getBoundingClientRect());
+  const range = sel.getRangeAt(0);
+  const body = document.createRange();
+  body.selectNodeContents(document.body);
+  const pageText = body.toString();
+  body.setEnd(range.startContainer, range.startOffset);
+  selection = { term, contextAround, pageText, offset: body.toString().length };
+  showButton(range.getBoundingClientRect());
 }
 
 document.addEventListener("mouseup", () => setTimeout(onSelect, 0));
@@ -74,3 +102,4 @@ chrome.runtime.onMessage.addListener((msg) => {
 chrome.storage.session.get("recording").then((v) => {
   recording = Boolean(v.recording);
 });
+})();

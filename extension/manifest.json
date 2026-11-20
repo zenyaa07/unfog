@@ -12,6 +12,6 @@
     { "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_idle" }
   ],
   "web_accessible_resources": [
-    { "resources": ["lib/selection.js"], "matches": ["<all_urls>"] }
+    { "resources": ["lib/selection.js", "fonts/Inter.woff2"], "matches": ["<all_urls>"] }
   ]
 }

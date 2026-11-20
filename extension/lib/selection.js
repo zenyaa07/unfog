@@ -10,8 +10,9 @@ export function cleanSelection(text, inEditable) {
   return (space > 0 ? cut.slice(0, space) : cut.slice(0, MAX_LEN)).trim();
 }
 
-export function contextAround(text, pageText) {
-  const at = pageText.indexOf(text);
+export function contextAround(text, pageText, from = 0) {
+  let at = pageText.indexOf(text, from);
+  if (at === -1) at = pageText.indexOf(text);
   if (at === -1) return "";
   const sentences = pageText.match(/[^.!?]+[.!?]+(\s+|$)|[^.!?]+$/g) ?? [];
   let pos = 0;
