@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
@@ -14,14 +16,14 @@ class GreenPiece(BaseModel):
     label: str = Field(min_length=1, max_length=60)
     sourceId: str = Field(min_length=1, max_length=64)
     sourceText: str = Field(min_length=1, max_length=600)
-    url: str = Field(default="", max_length=2000)
+    url: str = Field(default="", max_length=2000, pattern=r"^(https?://.*)?$")
     transcript: str = Field(default="", max_length=2000)
 
 
 class TilRequest(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     greenPieces: list[GreenPiece] = Field(max_length=20)
-    redPieces: list[str] = Field(default=[], max_length=20)
+    redPieces: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=20)
 
 
 class LlmLine(BaseModel):

@@ -110,7 +110,15 @@ def test_til_prompt_has_student_words_and_source(llm):
         {**body(1), "greenPieces": [green(1, sourceText="s" * 601)]},
         {**body(1), "greenPieces": [green(1, transcript="t" * 2001)]},
         {**body(1), "greenPieces": [green(1, label="l" * 61)]},
+        {**body(1), "greenPieces": [green(1, url="javascript:alert(1)")]},
+        {**body(1), "redPieces": ["r" * 61]},
     ],
 )
 def test_til_request_limits(bad):
     assert client.post("/til", json=bad).status_code == 422
+
+
+def test_til_empty_url_allowed(llm):
+    request = {**body(1), "greenPieces": [green(1, url="")]}
+    data = post(llm, request, {"lines": [{"text": "a", "sourceId": "s1"}]})
+    assert len(data["lines"]) == 1

@@ -6,6 +6,16 @@ const clip = (text, n) => {
   return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
 };
 
+const LIMITS = { question: 300, label: 60, sourceText: 600, transcript: 2000, pieces: 20 };
+
+export function isHttpUrl(url) {
+  try {
+    return ["http:", "https:"].includes(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+}
+
 function evidenceFor(piece, sources) {
   const backed = (piece.evidence ?? []).filter((e) => e.sourceId && sources.some((s) => s.id === e.sourceId));
   return backed.findLast((e) => e.verdict === "understood") ?? backed.at(-1);
@@ -18,12 +28,20 @@ export function tilRequest(session) {
     const ev = evidenceFor(piece, session.sources);
     if (!ev) continue;
     const source = session.sources.find((s) => s.id === ev.sourceId);
-    greenPieces.push({ label: piece.label, sourceId: source.id, sourceText: source.text, url: source.url ?? "", transcript: ev.transcript ?? "" });
+    const url = source.url ?? "";
+    if (url && !isHttpUrl(url)) continue;
+    greenPieces.push({
+      label: clip(piece.label, LIMITS.label),
+      sourceId: source.id,
+      sourceText: clip(source.text, LIMITS.sourceText),
+      url,
+      transcript: clip(ev.transcript ?? "", LIMITS.transcript),
+    });
   }
   return {
-    question: session.question,
-    greenPieces,
-    redPieces: session.pieces.filter((p) => p.state === "red").map((p) => p.label),
+    question: clip(session.question, LIMITS.question),
+    greenPieces: greenPieces.slice(0, LIMITS.pieces),
+    redPieces: session.pieces.filter((p) => p.state === "red").map((p) => clip(p.label, LIMITS.label)).slice(0, LIMITS.pieces),
   };
 }
 
@@ -41,7 +59,8 @@ export function rulesCard(session) {
 }
 
 export function tracedLines(card, session) {
-  return card.lines.filter((l) => session.sources.some((s) => s.id === l.sourceId)).slice(0, MAX_LINES);
+  const green = new Set(tilRequest(session).greenPieces.map((p) => p.sourceId));
+  return card.lines.filter((l) => green.has(l.sourceId)).slice(0, MAX_LINES);
 }
 
 export function hostname(url) {
@@ -59,7 +78,8 @@ export function toMarkdown(card, session) {
   out.push("");
   lines.forEach((l, i) => {
     const s = session.sources.find((x) => x.id === l.sourceId);
-    out.push(`[^${i + 1}]: "${s.text}" ${s.url ?? ""}`.trimEnd());
+    const quoted = s.text.replace(/\s+/g, " ").trim().replaceAll('"', "'");
+    out.push(`[^${i + 1}]: "${quoted}" ${s.url ?? ""}`.trimEnd());
   });
   const section = (title, items) => {
     if (items.length) out.push("", title, ...items.map((x) => `- ${x}`));
@@ -95,10 +115,13 @@ export function renderTil(root, card, session, { onClose } = {}) {
     const s = session.sources.find((x) => x.id === l.sourceId);
     const item = el("li", "til-line");
     item.append(el("span", "til-text", l.text));
-    const chip = el("a", "til-chip", hostname(s.url ?? ""));
-    chip.href = s.url ?? "";
-    chip.target = "_blank";
-    chip.rel = "noopener noreferrer";
+    const linked = isHttpUrl(s.url ?? "");
+    const chip = el(linked ? "a" : "span", "til-chip", linked ? hostname(s.url) : "source");
+    if (linked) {
+      chip.href = s.url;
+      chip.target = "_blank";
+      chip.rel = "noopener noreferrer";
+    }
     chip.title = s.text;
     item.append(chip);
     list.append(item);
@@ -134,7 +157,10 @@ export function renderTil(root, card, session, { onClose } = {}) {
   root.append(actions);
 }
 
+let latest = 0;
+
 export async function loadTil(root, session, post, options) {
+  const token = ++latest;
   const request = tilRequest(session);
   let card;
   try {
@@ -143,6 +169,7 @@ export async function loadTil(root, session, post, options) {
   } catch {
     card = rulesCard(session);
   }
+  if (token !== latest) return;
   card = { ...card, stillRed: request.redPieces };
   renderTil(root, card, session, options);
 }
