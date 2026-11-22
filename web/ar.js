@@ -4,6 +4,7 @@ import { replaySnapshots } from "./lib/camera_path.js";
 import { sourceFor } from "./lib/source_link.js";
 import { arNodes } from "./lib/ar_nodes.js";
 import { createDwell } from "./lib/dwell.js";
+import { smooth, nearestNode } from "./lib/hand_math.js";
 import { loadDemoBundle } from "./demo_session.js";
 
 const SCALE = 0.04;
@@ -13,6 +14,12 @@ const SHOW_MS = 4000;
 const CLOSE_MS = 250;
 const CARD_W = 0.24;
 const CARD_LIFT = 0.12;
+const TIP_HOLD_MS = 500;
+const HAND_EVERY = 3;
+const CAM_W = 256;
+const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+// Not published in the npm package, so it comes from Google's model host.
+const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $("status");
@@ -46,11 +53,23 @@ export const nodeMeshes = [];
 const raycaster = new THREE.Raycaster();
 const centre = new THREE.Vector2(0, 0);
 const dwell = createDwell({ holdMs: HOLD_MS });
+const tipDwell = createDwell({ holdMs: TIP_HOLD_MS });
+const projected = new THREE.Vector3();
+
+const tipDot = document.createElement("div");
+tipDot.setAttribute("aria-hidden", "true");
+tipDot.style.cssText = "position:absolute;left:0;top:0;width:calc(var(--cross-size) / 2);height:calc(var(--cross-size) / 2);margin:calc(var(--cross-size) / -4);border-radius:50%;background:var(--cross);display:none;";
+overlay.append(tipDot);
 
 let session = null;
 let shots = {};
 let hitTestSource = null;
 let card = null;
+let hand = null;
+let binding = null;
+let cam = null;
+let frameCount = 0;
+let tip = null;
 
 function buildMap(snapshot) {
   const nodes = arNodes(snapshot, SCALE);
@@ -160,6 +179,84 @@ function nodeAtCentre(viewer) {
   return raycaster.intersectObjects(nodeMeshes, false)[0]?.object.userData.id ?? null;
 }
 
+async function loadHand() {
+  try {
+    const { FilesetResolver, HandLandmarker } = await import(`${MP}/vision_bundle.mjs`);
+    const files = await FilesetResolver.forVisionTasks(`${MP}/wasm`);
+    hand = await HandLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: HAND_MODEL, delegate: "GPU" },
+      runningMode: "VIDEO",
+      numHands: 1,
+    });
+  } catch (e) {
+    console.debug("[unfog]", "hand tracking unavailable", e);
+  }
+}
+
+function readCamera(frame) {
+  const view = frame.getViewerPose(renderer.xr.getReferenceSpace())?.views[0];
+  if (!view?.camera) return null;
+  const gl = renderer.getContext();
+  binding ??= new XRWebGLBinding(frame.session, gl);
+  const src = binding.getCameraImage(view.camera);
+  if (!src) return null;
+  const w = CAM_W;
+  const h = Math.round((CAM_W * view.camera.height) / view.camera.width);
+  if (!cam || cam.h !== h) {
+    const rb = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, w, h);
+    const small = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, small);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
+    cam = { h, small, big: gl.createFramebuffer(), px: new Uint8Array(w * h * 4), img: new ImageData(w, h) };
+  }
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, cam.big);
+  gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, src, 0);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, cam.small);
+  gl.blitFramebuffer(0, 0, view.camera.width, view.camera.height, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, cam.small);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, cam.px);
+  // three caches GL bindings; this makes it rebind its own before rendering.
+  renderer.resetState();
+  const row = w * 4;
+  for (let y = 0; y < h; y++) cam.img.data.set(cam.px.subarray((h - 1 - y) * row, (h - y) * row), y * row);
+  return cam.img;
+}
+
+function screenNodes(viewer) {
+  const out = [];
+  for (const m of nodeMeshes) {
+    m.getWorldPosition(projected).project(viewer);
+    if (projected.z > 1) continue;
+    out.push({ id: m.userData.id, x: ((projected.x + 1) / 2) * innerWidth, y: ((1 - projected.y) / 2) * innerHeight });
+  }
+  return out;
+}
+
+function fingertip(now, frame, viewer) {
+  if (!hand || !mapGroup.visible || ++frameCount % HAND_EVERY) return undefined;
+  try {
+    const img = readCamera(frame);
+    if (!img) return undefined;
+    const lm = hand.detectForVideo(img, now).landmarks[0]?.[8];
+    if (!lm) {
+      tip = null;
+      tipDot.style.display = "none";
+      return null;
+    }
+    tip = smooth(tip, { x: lm.x * innerWidth, y: lm.y * innerHeight });
+    tipDot.style.display = "block";
+    tipDot.style.transform = `translate(${tip.x}px, ${tip.y}px)`;
+    return nearestNode(tip, screenNodes(viewer));
+  } catch (e) {
+    console.debug("[unfog]", "fingertip off", e);
+    hand = null;
+    tipDot.style.display = "none";
+    return undefined;
+  }
+}
+
 function onFrame(now, frame) {
   const viewer = renderer.xr.getCamera();
   if (hitTestSource && !mapGroup.visible) {
@@ -169,6 +266,9 @@ function onFrame(now, frame) {
   }
   const fired = dwell.update(nodeAtCentre(viewer), now);
   if (fired) openNode(fired);
+  const atTip = fingertip(now, frame, viewer);
+  const tipFired = atTip === undefined ? null : tipDwell.update(atTip, now);
+  if (tipFired) openNode(tipFired);
   updateCard(now, viewer);
   renderer.render(scene, camera);
 }
@@ -199,9 +299,17 @@ async function enterAr() {
   xrSession.addEventListener("end", () => {
     overlay.hidden = true;
     hitTestSource = null;
+    mapGroup.visible = false;
+    reticle.visible = false;
+    binding = null;
+    cam = null;
+    tip = null;
+    tipDot.style.display = "none";
     renderer.setAnimationLoop(null);
   });
   renderer.setAnimationLoop(onFrame);
+  if (xrSession.enabledFeatures?.includes("camera-access")) loadHand();
+  else console.debug("[unfog]", "camera-access not granted, crosshair only");
 }
 
 const result = await loadDemoBundle();
