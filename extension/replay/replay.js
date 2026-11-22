@@ -3,6 +3,7 @@ import { layoutPositions } from "../lib/layout.js";
 import { getAudio } from "../lib/audiostore.js";
 import { post } from "../lib/api.js";
 import { loadTil } from "../lib/til.js";
+import { sourceFor, renderSourceCard } from "../lib/source_link.js";
 import { buildPath, replaySnapshots, TOTAL_MS } from "../lib/camera_path.js";
 
 const stage = document.getElementById("stage");
@@ -17,6 +18,7 @@ const captionSub = document.getElementById("caption-sub");
 const progress = document.getElementById("progress");
 const progressBar = document.getElementById("progress-bar");
 const endCard = document.getElementById("end-card");
+const sourceCard = document.getElementById("source-card");
 
 const GLIDE_MAX_MS = 2200;
 const OUTRO_MS = 2600;
@@ -92,6 +94,30 @@ function blink() {
   requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove("blink")));
 }
 
+let currentSession = null;
+let cardOpen = false;
+let pausedMs = 0;
+
+export function closeSourceCard() {
+  cardOpen = false;
+  sourceCard.hidden = true;
+}
+
+export function showSourceCard(pieceId) {
+  const source = currentSession && sourceFor(currentSession, pieceId);
+  if (!source) return false;
+  cardOpen = true;
+  renderSourceCard(sourceCard, source, closeSourceCard);
+  sourceCard.hidden = false;
+  return true;
+}
+
+async function holdWhileCardOpen() {
+  const from = performance.now();
+  while (cardOpen) await wait(100);
+  pausedMs += performance.now() - from;
+}
+
 let voice = null;
 function stopVoice() {
   voice?.pause();
@@ -109,8 +135,9 @@ async function play(session, map, clips) {
 
   const start = performance.now();
   for (const [i, k] of path.entries()) {
-    const lag = start + k.t - performance.now();
+    const lag = start + pausedMs + k.t - performance.now();
     if (lag > 0) await wait(lag);
+    await holdWhileCardOpen();
     stopVoice();
     map.update(snaps[i]);
     if (reduced) blink();
@@ -123,7 +150,7 @@ async function play(session, map, clips) {
     }
   }
   const last = path.at(-1);
-  if (last) await wait(Math.max(0, start + last.t + last.dur - performance.now()));
+  if (last) await wait(Math.max(0, start + pausedMs + last.t + last.dur - performance.now()));
   stopVoice();
   caption.hidden = true;
   progress.hidden = true;
@@ -145,10 +172,11 @@ if (error) {
   questionEl.textContent = "Nothing to replay";
   statusEl.textContent = error;
 } else {
+  currentSession = session;
   questionEl.textContent = session.question || "Your session";
   let map = null;
   try {
-    map = createMap(canvas, { compact: false, drift: false });
+    map = createMap(canvas, { compact: false, drift: false, onSelect: showSourceCard });
   } catch {
     statusEl.textContent = "3D isn't available in this browser.";
   }

@@ -121,3 +121,10 @@ h2 { margin: 0; font-size: 18px; font-weight: 600; }
   h1 { font-size: 28px; }
   .page { padding: 32px var(--gutter); }
 }
+
+.source-card { position: absolute; left: var(--gutter); right: var(--gutter); bottom: var(--gutter); max-width: 520px; margin: 0 auto; justify-items: start; }
+.source-text { margin: 0; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.source-host { margin: 0; font-size: 13px; color: var(--muted); }
+.source-card .btn { text-decoration: none; padding: var(--gap-sm) var(--pad); }
+.source-close { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.source-close:hover, .source-close:focus-visible { color: var(--text); }

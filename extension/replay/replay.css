@@ -130,3 +130,10 @@ h2 { margin: 0; font-size: 24px; font-weight: 600; }
 .til-copied { font-size: 13px; }
 .til-close { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; padding: 0; margin-left: auto; text-decoration: underline; cursor: pointer; }
 .til-close:hover, .til-close:focus-visible { color: var(--text); }
+
+.source-card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--card-w); justify-items: start; z-index: 2; }
+.source-text { margin: 0; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.source-host { margin: 0; font-size: 13px; color: var(--muted); }
+.source-card .btn { text-decoration: none; padding: var(--gap-sm) var(--pad); }
+.source-close { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.source-close:hover, .source-close:focus-visible { color: var(--text); }

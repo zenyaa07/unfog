@@ -2,6 +2,7 @@ import { createMap } from "./lib/map3d.js";
 import { layoutPositions } from "./lib/layout.js";
 import { buildPath, replaySnapshots, TOTAL_MS } from "./lib/camera_path.js";
 import { rulesCard, renderTil } from "./lib/til.js";
+import { sourceFor, renderSourceCard } from "./lib/source_link.js";
 import { loadDemoBundle } from "./demo_session.js";
 
 const $ = (id) => document.getElementById(id);
@@ -15,6 +16,31 @@ const caption = $("caption");
 const statusEl = $("status");
 const bar = $("progress-bar");
 const piecesEl = $("pieces");
+const sourceCard = $("source-card");
+
+let currentSession = null;
+let cardOpen = false;
+let pausedMs = 0;
+
+export function closeSourceCard() {
+  cardOpen = false;
+  sourceCard.hidden = true;
+}
+
+export function showSourceCard(pieceId) {
+  const source = currentSession && sourceFor(currentSession, pieceId);
+  if (!source) return false;
+  cardOpen = true;
+  renderSourceCard(sourceCard, source, closeSourceCard);
+  sourceCard.hidden = false;
+  return true;
+}
+
+async function holdWhileCardOpen() {
+  const from = performance.now();
+  while (cardOpen) await wait(100);
+  pausedMs += performance.now() - from;
+}
 
 const OVERVIEW = { from: [0, 13, 21], target: [0, 0, 0] };
 const GLIDE_MAX_MS = 2200;
@@ -87,10 +113,12 @@ async function play(session, map, clips) {
     bar.style.transition = `transform ${TOTAL_MS}ms linear`;
     bar.style.transform = "scaleX(1)";
   });
+  pausedMs = 0;
   const start = performance.now();
   for (const [i, k] of path.entries()) {
-    const lag = start + k.t - performance.now();
+    const lag = start + pausedMs + k.t - performance.now();
     if (lag > 0) await wait(lag);
+    await holdWhileCardOpen();
     stopVoice();
     map.update(snaps[i]);
     map.glideTo(k.from, k.target, reduced ? 0 : Math.min(k.dur * 0.85, GLIDE_MAX_MS));
@@ -103,7 +131,7 @@ async function play(session, map, clips) {
     }
   }
   const last = path.at(-1);
-  await wait(Math.max(0, start + last.t + last.dur - performance.now()));
+  await wait(Math.max(0, start + pausedMs + last.t + last.dur - performance.now()));
   stopVoice();
   map.glideTo(OVERVIEW.from, OVERVIEW.target, reduced ? 0 : 2400);
   caption.textContent = "That was the session. Your Today I Learnt card is below.";
@@ -121,6 +149,7 @@ if (result.missing || result.error) {
   }
 } else {
   const { session, audio, til } = result;
+  currentSession = session;
   questionEl.textContent = session.question;
   banner.hidden = false;
   content.hidden = false;
@@ -130,7 +159,7 @@ if (result.missing || result.error) {
 
   let map = null;
   try {
-    map = createMap($("map"), { compact: false, drift: false });
+    map = createMap($("map"), { compact: false, drift: false, onSelect: showSourceCard });
   } catch {
     statusEl.textContent = "3D isn't available in this browser. The pieces and card below still show the session.";
     playBtn.hidden = true;
