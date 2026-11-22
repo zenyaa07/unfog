@@ -6,7 +6,7 @@ import { record, micStatus, blobToBase64 } from "../lib/recorder.js";
 import { saveAudio, getAudio } from "../lib/audiostore.js";
 import { buildDemoBundle } from "../lib/demo_export.js";
 import { startTutor, nextTutorStep, shouldResendWithTranscript, MAX_FOLLOW_UPS } from "../lib/tutor.js";
-import { nextStep, markerNumbers } from "../lib/next_step.js";
+import { nextStep, markerNumbers, I_GET_IT } from "../lib/next_step.js";
 import { playExplainer } from "../lib/explainer3d.js";
 import { explainerCandidates, latestMissingPiece, sourceSentenceId } from "../lib/explainer_timeline.js";
 
@@ -106,7 +106,7 @@ function renderNextStep() {
   nextAction = step;
   nextStepText.textContent = step.text;
   nextStepBtn.hidden = step.kind !== "read" && step.kind !== "explain";
-  nextStepBtn.textContent = step.kind === "read" ? "Show me" : "I get it!";
+  nextStepBtn.textContent = step.kind === "read" ? "Show me" : I_GET_IT;
 }
 
 nextStepBtn.addEventListener("click", () => {
@@ -115,8 +115,7 @@ nextStepBtn.addEventListener("click", () => {
     selectPiece(nextAction.pieceId);
     return;
   }
-  openTutor(nextAction.pieceId);
-  explainBtn.click();
+  startVoiceCheck(nextAction.pieceId);
 });
 
 const pending = new Set();
@@ -250,12 +249,20 @@ function openTutor(pieceId) {
   showAnswerControls(false);
 }
 
-explainBtn.addEventListener("click", () => {
+function beginVoiceCheck() {
   if (!tutorPiece()) return;
   explainBtn.hidden = true;
   showAnswerControls(true);
   speak(tutorQuestion.textContent);
-});
+}
+
+function startVoiceCheck(pieceId) {
+  openTutor(pieceId);
+  beginVoiceCheck();
+}
+
+explainBtn.textContent = I_GET_IT;
+explainBtn.addEventListener("click", beginVoiceCheck);
 
 function showTyping() {
   typedForm.hidden = false;

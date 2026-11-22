@@ -1,3 +1,5 @@
+export const I_GET_IT = "I get it!";
+
 export function markerNumbers(session) {
   const order = new Map();
   for (const e of session.events) {

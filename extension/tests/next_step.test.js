@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSession, addPieces, setState } from "../lib/session.js";
-import { nextStep, markerNumbers } from "../lib/next_step.js";
+import { nextStep, markerNumbers, I_GET_IT } from "../lib/next_step.js";
 
 function make(ids) {
   let t = 0;
@@ -61,4 +61,12 @@ test("red pieces have no marker", () => {
   setState(s, "b", "yellow", { sourceId: "s2" });
   assert.equal(markerNumbers(s).has("a"), false);
   assert.equal(markerNumbers(s).get("b"), 1);
+});
+
+test("opened yellow piece asks to explain, button label is I get it!", () => {
+  const s = make(["a"]);
+  setState(s, "a", "yellow", { sourceId: "s1" });
+  s.pieces[0].evidence.at(-1).openedAt = 99;
+  assert.equal(nextStep(s).kind, "explain");
+  assert.equal(I_GET_IT, "I get it!");
 });
