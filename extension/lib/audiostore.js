@@ -32,3 +32,6 @@ export function saveAudio(key, blob) {
 export function getAudio(key) {
   return run("readonly", (store) => store.get(key));
 }
+
+export const saveBlob = saveAudio;
+export const getBlob = getAudio;

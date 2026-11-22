@@ -67,3 +67,17 @@ test("parseDemoBundle keeps a valid til and returns null otherwise", () => {
   assert.equal(parseDemoBundle({ ...base, til: { lines: [{ text: 1 }], stillRed: [] } }).til, null);
   assert.equal(parseDemoBundle({ ...base, til: "x" }).til, null);
 });
+
+test("buildDemoBundle embeds yellow screenshots as data urls", async () => {
+  const s = { ...base, events: [{ t: 1, type: "state_changed", payload: { pieceId: "p1", to: "yellow", evidence: { sourceId: "s1", shotKey: "shot-s1" } } }] };
+  const store = { "shot-s1": new Blob(["img"], { type: "image/jpeg" }) };
+  const out = await buildDemoBundle(s, async (k) => store[k], async () => "QUJD");
+  assert.ok(out.shots["shot-s1"].startsWith("data:image/jpeg;base64,"));
+});
+
+test("parseDemoBundle keeps image shots only and defaults to none", () => {
+  const out = parseDemoBundle({ ...base, shots: { a: "data:text/html;base64,x", b: "data:image/png;base64,x", c: 5 } });
+  assert.deepEqual(out.shots, { b: "data:image/png;base64,x" });
+  assert.equal(out.session.shots, undefined);
+  assert.deepEqual(parseDemoBundle(base).shots, {});
+});

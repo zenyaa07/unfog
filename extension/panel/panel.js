@@ -3,7 +3,7 @@ import { post } from "../lib/api.js";
 import { createCache, chromeStore, nextMode } from "../lib/ai_cache.js";
 import { createMap } from "../lib/map3d.js";
 import { record, micStatus, blobToBase64 } from "../lib/recorder.js";
-import { saveAudio, getAudio } from "../lib/audiostore.js";
+import { saveAudio, getAudio, saveBlob } from "../lib/audiostore.js";
 import { buildDemoBundle } from "../lib/demo_export.js";
 import { startTutor, nextTutorStep, shouldResendWithTranscript, MAX_FOLLOW_UPS } from "../lib/tutor.js";
 import { nextStep, markerNumbers, I_GET_IT } from "../lib/next_step.js";
@@ -527,6 +527,25 @@ async function sendMarkers() {
   chrome.tabs.sendMessage(tab.id, { type: "SHOW_MARKERS", markers }).catch(() => {});
 }
 
+const shotDone = new Set();
+
+async function captureShots(url, evidences) {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab) return;
+  for (const ev of evidences) {
+    shotDone.add(ev.shotKey);
+    try {
+      const source = session.sources.find((x) => x.id === ev.sourceId);
+      await chrome.tabs.sendMessage(tab.id, { type: "SHOW_SENTENCE", text: source.text });
+      await wait(600);
+      const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 70 });
+      await saveBlob(ev.shotKey, await (await fetch(dataUrl)).blob());
+    } catch (err) {
+      console.debug("[unfog]", "screenshot capture failed", err);
+    }
+  }
+}
+
 async function handleSentences(msg) {
   const reds = session.pieces.filter((p) => p.state === "red");
   if (!reds.length || !msg.sentences?.length) return;
@@ -550,11 +569,12 @@ async function handleSentences(msg) {
     const piece = session.pieces.find((p) => p.id === m.pieceId);
     if (!sentence || piece?.state !== "red") continue;
     addSource(session, { id: sentence.id, text: sentence.text, url: msg.url });
-    setState(session, piece.id, "yellow", { sourceId: sentence.id });
+    setState(session, piece.id, "yellow", { sourceId: sentence.id, shotKey: `shot-${sentence.id}` });
     changed += 1;
   }
   if (changed) {
     await save();
+    await captureShots(msg.url, session.pieces.filter((p) => p.state === "yellow").map((p) => p.evidence.at(-1)).filter((e) => e?.shotKey && !shotDone.has(e.shotKey) && session.sources.find((x) => x.id === e.sourceId)?.url === url));
     renderTerms();
     sendMarkers();
     traceEl.textContent = `${changed} piece${changed > 1 ? "s" : ""} turned yellow: this page explains ${changed > 1 ? "them" : "it"}`;

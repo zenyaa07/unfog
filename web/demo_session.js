@@ -1,5 +1,7 @@
 const AUDIO_URL = /^data:audio\/[a-z0-9.+-]+(;[a-z0-9=.+-]+)*;base64,/i;
 
+const SHOT_URL = /^data:image\/(jpeg|png);base64,/i;
+
 function validTil(til) {
   if (!til || typeof til !== "object" || !Array.isArray(til.lines) || !Array.isArray(til.stillRed)) return null;
   if (!til.lines.every((l) => l && typeof l.text === "string" && typeof l.sourceId === "string")) return null;
@@ -9,7 +11,7 @@ function validTil(til) {
 
 export function parseDemoBundle(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { error: "The demo session couldn't be read." };
-  const { audio = {}, til = null, ...session } = raw;
+  const { audio = {}, shots = {}, til = null, ...session } = raw;
   if (typeof session.question !== "string" || !session.question.trim()) return { error: "The demo session has no question." };
   for (const field of ["pieces", "sources", "events"]) {
     if (!Array.isArray(session[field])) return { error: `The demo session is missing ${field}.` };
@@ -19,7 +21,11 @@ export function parseDemoBundle(raw) {
   for (const [key, url] of Object.entries(audio && typeof audio === "object" ? audio : {})) {
     if (typeof url === "string" && AUDIO_URL.test(url)) clips[key] = url;
   }
-  return { session, audio: clips, til: validTil(til) };
+  const images = {};
+  for (const [key, url] of Object.entries(shots && typeof shots === "object" ? shots : {})) {
+    if (typeof url === "string" && SHOT_URL.test(url)) images[key] = url;
+  }
+  return { session, audio: clips, shots: images, til: validTil(til) };
 }
 
 export async function loadDemoBundle(fetchFn = fetch, url = "./demo_session.json") {
