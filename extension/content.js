@@ -128,6 +128,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
       .catch(() => respond(false));
     return true;
   }
+  if (msg.type === "SHOW_MARKERS") {
+    import(chrome.runtime.getURL("lib/sentences.js"))
+      .then((m) => respond(m.markSentences(document, msg.markers)))
+      .catch(() => respond(0));
+    return true;
+  }
 });
 
 chrome.storage.session.get("recording").then((v) => {

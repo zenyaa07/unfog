@@ -101,12 +101,10 @@ function injectStyle(doc) {
   doc.head.appendChild(style);
 }
 
-export function highlightSentence(doc, text) {
-  clearHighlights(doc);
+function wrapText(doc, text, makeEl) {
   const { flat, map } = flatten(domPieces(doc));
   const at = flat.indexOf(text);
-  if (at < 0) return false;
-  injectStyle(doc);
+  if (at < 0) return null;
   const parts = new Map();
   for (let k = at; k < at + text.length; k++) {
     if (!map[k]) continue;
@@ -115,16 +113,27 @@ export function highlightSentence(doc, text) {
     if (range) range[1] = i + 1;
     else parts.set(node, [i, i + 1]);
   }
-  const marks = [];
+  const els = [];
   for (const [node, [start, end]] of [...parts].reverse()) {
     const r = doc.createRange();
     r.setStart(node, start);
     r.setEnd(node, end);
+    const el = makeEl();
+    r.surroundContents(el);
+    els.unshift(el);
+  }
+  return els;
+}
+
+export function highlightSentence(doc, text) {
+  clearHighlights(doc);
+  injectStyle(doc);
+  const marks = wrapText(doc, text, () => {
     const mark = doc.createElement("mark");
     mark.dataset.unfog = "1";
-    r.surroundContents(mark);
-    marks.unshift(mark);
-  }
+    return mark;
+  });
+  if (!marks) return false;
   marks[0]?.scrollIntoView({ block: "center", behavior: "smooth" });
   setTimeout(() => {
     for (const mark of marks) {
@@ -135,4 +144,59 @@ export function highlightSentence(doc, text) {
     }
   }, HIGHLIGHT_MS);
   return true;
+}
+
+export function clearMarkers(doc) {
+  for (const badge of doc.querySelectorAll("span[data-unfog-badge]")) badge.remove();
+  for (const mark of doc.querySelectorAll("mark[data-unfog-marker]")) {
+    const parent = mark.parentNode;
+    mark.replaceWith(...mark.childNodes);
+    parent.normalize();
+  }
+}
+
+function injectMarkerStyle(doc) {
+  if (doc.getElementById("unfog-markers")) return;
+  const style = doc.createElement("style");
+  style.id = "unfog-markers";
+  style.textContent = `mark[data-unfog-marker] {
+    --unfog-marker-bg: rgba(255, 181, 71, 0.3);
+    --unfog-badge-bg: #3B2A00;
+    --unfog-badge-fg: #FFFFFF;
+    --unfog-badge-size: 20px;
+    --unfog-badge-gap: 6px;
+    --unfog-mark-radius: 4px;
+    background: var(--unfog-marker-bg); color: inherit; border-radius: var(--unfog-mark-radius);
+  }
+  mark[data-unfog-marker] span[data-unfog-badge] {
+    display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+    width: var(--unfog-badge-size); height: var(--unfog-badge-size); margin-right: var(--unfog-badge-gap);
+    border-radius: 50%; background: var(--unfog-badge-bg); color: var(--unfog-badge-fg);
+    font: 600 12px/1 system-ui, sans-serif; animation: unfog-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes unfog-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+  @media (prefers-reduced-motion: reduce) {
+    mark[data-unfog-marker] span[data-unfog-badge] { animation: none; }
+  }`;
+  doc.head.appendChild(style);
+}
+
+export function markSentences(doc, markers) {
+  clearMarkers(doc);
+  injectMarkerStyle(doc);
+  let placed = 0;
+  for (const { n, text } of markers) {
+    const marks = wrapText(doc, text, () => {
+      const mark = doc.createElement("mark");
+      mark.dataset.unfogMarker = "1";
+      return mark;
+    });
+    if (!marks) continue;
+    const badge = doc.createElement("span");
+    badge.dataset.unfogBadge = "1";
+    badge.textContent = String(n);
+    marks[0].insertBefore(badge, marks[0].firstChild);
+    placed += 1;
+  }
+  return placed;
 }

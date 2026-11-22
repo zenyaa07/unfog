@@ -6,7 +6,7 @@ import { record, micStatus, blobToBase64 } from "../lib/recorder.js";
 import { saveAudio, getAudio } from "../lib/audiostore.js";
 import { buildDemoBundle } from "../lib/demo_export.js";
 import { startTutor, nextTutorStep, shouldResendWithTranscript, MAX_FOLLOW_UPS } from "../lib/tutor.js";
-import { nextStep } from "../lib/next_step.js";
+import { nextStep, markerNumbers } from "../lib/next_step.js";
 import { playExplainer } from "../lib/explainer3d.js";
 import { explainerCandidates, latestMissingPiece, sourceSentenceId } from "../lib/explainer_timeline.js";
 
@@ -502,6 +502,20 @@ newSessionBtn.addEventListener("click", () => {
 
 const resolved = new Set();
 
+async function sendMarkers() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab) return;
+  const bare = (u) => (u ?? "").split("#")[0];
+  const numbers = markerNumbers(session);
+  const markers = [];
+  for (const piece of session.pieces) {
+    if (piece.state === "red" || !numbers.has(piece.id)) continue;
+    const source = session.sources.find((x) => x.id === piece.evidence.at(-1)?.sourceId);
+    if (source && bare(source.url) === bare(tab.url)) markers.push({ n: numbers.get(piece.id), text: source.text });
+  }
+  chrome.tabs.sendMessage(tab.id, { type: "SHOW_MARKERS", markers }).catch(() => {});
+}
+
 async function handleSentences(msg) {
   const reds = session.pieces.filter((p) => p.state === "red");
   if (!reds.length || !msg.sentences?.length) return;
@@ -531,6 +545,7 @@ async function handleSentences(msg) {
   if (changed) {
     await save();
     renderTerms();
+    sendMarkers();
     traceEl.textContent = `${changed} piece${changed > 1 ? "s" : ""} turned yellow: this page explains ${changed > 1 ? "them" : "it"}`;
   } else {
     traceEl.textContent = "Not covered on this page yet";
