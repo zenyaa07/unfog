@@ -32,6 +32,6 @@ export async function post(path, body) {
     return postLive(path, body);
   }
   const response = await postLive(path, body);
-  await cache.save(key, response);
+  if (response?.provider !== "rules") await cache.save(key, response);
   return response;
 }
