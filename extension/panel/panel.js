@@ -181,8 +181,12 @@ let tutor = null;
 function speak(text) {
   if (!text || !globalThis.speechSynthesis) return;
   speechSynthesis.cancel();
-  speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  const utter = new SpeechSynthesisUtterance(text);
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
+  utter.voice = voices.find((v) => /female|zira|aria|jenny|samantha|susan|hazel/i.test(v.name)) ?? null;
+  speechSynthesis.speak(utter);
 }
+globalThis.speechSynthesis?.getVoices();
 
 function tutorPiece() {
   return tutor && session.pieces.find((p) => p.id === tutor.pieceId);
