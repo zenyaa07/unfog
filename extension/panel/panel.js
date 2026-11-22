@@ -521,6 +521,7 @@ endBtn.addEventListener("click", async () => {
   }
   tutorCard.hidden = true;
   tutor = null;
+  stopGestureCam();
   await chrome.storage.local.set({ lastSession: toJSON(session) });
   await chrome.storage.local.remove("session");
   showAfter();
@@ -543,6 +544,7 @@ downloadDemoBtn.addEventListener("click", async () => {
 });
 
 newSessionBtn.addEventListener("click", () => {
+  stopGestureCam();
   session = null;
   ended = false;
   questionInput.value = "";
@@ -566,6 +568,12 @@ async function sendMarkers() {
   }
   chrome.tabs.sendMessage(tab.id, { type: "SHOW_MARKERS", markers }).catch(() => {});
 }
+
+// Markers live in the page DOM, so a reload or tab switch needs them sent again.
+chrome.tabs.onActivated.addListener(() => { if (session && !ended) sendMarkers(); });
+chrome.tabs.onUpdated.addListener((_id, info, tab) => {
+  if (info.status === "complete" && tab.active && session && !ended) sendMarkers();
+});
 
 const shotDone = new Set();
 
