@@ -122,3 +122,35 @@ def test_til_empty_url_allowed(llm):
     request = {**body(1), "greenPieces": [green(1, url="")]}
     data = post(llm, request, {"lines": [{"text": "a", "sourceId": "s1"}]})
     assert len(data["lines"]) == 1
+
+
+GOALS = [{"id": "g1", "text": "Explain hash links"}, {"id": "g2", "text": "Describe mining"}]
+
+
+def test_til_goal_id_kept_when_in_request(llm):
+    request = {**body(2), "goals": GOALS}
+    data = post(llm, request, {"lines": [{"text": "a", "sourceId": "s1", "goalId": "g2"}, {"text": "b", "sourceId": "s2"}]})
+    assert [l["goalId"] for l in data["lines"]] == ["g2", ""]
+
+
+def test_til_unknown_goal_id_becomes_empty(llm):
+    request = {**body(1), "goals": GOALS}
+    data = post(llm, request, {"lines": [{"text": "a", "sourceId": "s1", "goalId": "g9"}]})
+    assert data["lines"][0]["goalId"] == ""
+
+
+def test_til_rules_fallback_lines_have_empty_goal_id(llm):
+    llm["text"] = "not json"
+    data = client.post("/til", json={**body(2), "goals": GOALS}).json()
+    assert data["provider"] == "rules"
+    assert [l["goalId"] for l in data["lines"]] == ["", ""]
+
+
+def test_til_prompt_lists_goals(llm):
+    post(llm, {**body(1), "goals": GOALS}, {"lines": [{"text": "a", "sourceId": "s1"}]})
+    assert 'goalId "g1"' in llm["prompt"] and "Describe mining" in llm["prompt"]
+
+
+def test_til_goals_limit():
+    many = [{"id": f"g{i}", "text": "t"} for i in range(4)]
+    assert client.post("/til", json={**body(1), "goals": many}).status_code == 422

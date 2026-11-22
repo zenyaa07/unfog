@@ -112,6 +112,9 @@ h2 { margin: 0; font-size: 24px; font-weight: 600; }
 
 .end-card { text-align: left; justify-items: stretch; max-height: calc(100vh - 2 * var(--edge-gap)); overflow-y: auto; }
 .end-card h2 { text-align: center; }
+.til-group { display: grid; gap: var(--gap-sm); }
+.til-goal { margin: 0; font-size: 14px; font-weight: 500; }
+.til-group + .til-group { margin-top: var(--gap); }
 .til-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--gap); }
 .til-line { display: grid; gap: var(--gap-sm); justify-items: start; }
 .til-text { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }

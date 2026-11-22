@@ -89,6 +89,13 @@ def til_prompt(req) -> str:
         f'student said: "{p.transcript}"'
         for p in req.greenPieces
     )
+    goals = "\n".join(f'- goalId "{g.id}": {g.text}' for g in req.goals)
+    goal_rule = (
+        f"The student's assignment goals:\n{goals}\n"
+        'Give each line a "goalId" of the goal it helps meet, exactly as given, or "" if none fits.\n'
+        if goals
+        else ""
+    )
     return (
         "You write a Today I Learnt card for a first-year student.\n"
         f"Their question: {req.question}\n"
@@ -97,8 +104,9 @@ def til_prompt(req) -> str:
         "own voice (\"I learnt that...\"). Base each line on what the student said and keep it "
         "true to the source sentence. Do not add facts that are not in the source sentence. "
         "Each line must carry the sourceId of the idea it comes from, exactly as given.\n"
+        f"{goal_rule}"
         "Return JSON only:\n"
-        '{"lines": [{"text": str, "sourceId": str}]}'
+        '{"lines": [{"text": str, "sourceId": str, "goalId": str}]}'
     )
 
 

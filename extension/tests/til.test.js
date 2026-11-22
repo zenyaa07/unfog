@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isHttpUrl, tilRequest, rulesCard, tracedLines, stillBuilding, toMarkdown, hostname } from "../lib/til.js";
+import { isHttpUrl, tilRequest, rulesCard, tracedLines, stillBuilding, toMarkdown, hostname, notesOutline, groupLines, renderTil } from "../lib/til.js";
 
 const session = {
   question: "How does a blockchain work?",
@@ -25,6 +25,7 @@ test("tilRequest keeps green pieces with a real source only", () => {
       { label: "Mining", sourceId: "s2", sourceText: session.sources[1].text, url: "https://docs.test/b", transcript: "miners race" },
     ],
     redPieces: ["Forks"],
+    goals: [],
   });
 });
 
@@ -126,4 +127,65 @@ test("markdown collapses whitespace and neutralises quotes in footnotes", () => 
   const s = { ...session, sources: [{ id: "s1", text: 'He said "hi"\n  there', url: "https://example.com/a" }, session.sources[1]] };
   const md = toMarkdown({ lines: [{ text: "x", sourceId: "s1" }], stillRed: [] }, s);
   assert.match(md, /\[\^1\]: "He said 'hi' there" https:\/\/example\.com\/a/);
+});
+
+const goalSession = { ...session, goals: [{ id: "g1", text: "Explain hash links" }, { id: "g2", text: "Describe mining" }] };
+
+test("tilRequest sends at most three goals as id and text", () => {
+  assert.deepEqual(tilRequest(goalSession).goals, goalSession.goals);
+  const four = { ...session, goals: [1, 2, 3, 4].map((n) => ({ id: `g${n}`, text: `t${n}`, extra: 1 })) };
+  assert.deepEqual(tilRequest(four).goals.map((g) => g.id), ["g1", "g2", "g3"]);
+  assert.deepEqual(Object.keys(tilRequest(four).goals[0]), ["id", "text"]);
+});
+
+test("groupLines puts unknown or missing goals under other", () => {
+  const card = { lines: [{ text: "a", sourceId: "s1", goalId: "g2" }, { text: "b", sourceId: "s2" }], stillRed: [] };
+  const { groups, other } = groupLines(card, goalSession);
+  assert.deepEqual(groups.map((g) => [g.number, g.lines.length]), [[2, 1]]);
+  assert.deepEqual(other.map((l) => l.text), ["b"]);
+});
+
+test("notesOutline matches the expected string for a 2-goal fixture", () => {
+  const card = {
+    lines: [
+      { text: "I learnt blocks store the previous hash", sourceId: "s1", goalId: "g1" },
+      { text: "I learnt miners compete", sourceId: "s2", goalId: "g2" },
+    ],
+    stillRed: ["Forks"],
+  };
+  assert.equal(
+    notesOutline(card, goalSession),
+    "## 1. Explain hash links\n- I learnt blocks store the previous hash (source: example.com)\n\n## 2. Describe mining\n- I learnt miners compete (source: docs.test)\n\n## Still unclear\n- Forks\n",
+  );
+});
+
+test("notesOutline lists ungrouped lines under Other notes", () => {
+  const card = { lines: [{ text: "x", sourceId: "s1" }], stillRed: [] };
+  assert.equal(notesOutline(card, goalSession), "## Other notes\n- x (source: example.com)\n");
+});
+
+function fakeDom() {
+  const make = (tag) => ({
+    tag, className: "", textContent: "", children: [],
+    append(...c) { this.children.push(...c); },
+    replaceChildren(...c) { this.children = c; },
+    setAttribute() {}, addEventListener() {},
+  });
+  globalThis.document = { createElement: make };
+  return make("div");
+}
+const flat = (n) => [n, ...n.children.flatMap(flat)];
+
+test("renderTil groups lines under numbered goal headings and Other notes", () => {
+  const root = fakeDom();
+  const card = {
+    lines: [{ text: "mine", sourceId: "s2", goalId: "g2" }, { text: "stray", sourceId: "s1", goalId: "" }],
+    stillRed: [],
+  };
+  renderTil(root, card, goalSession);
+  const headings = flat(root).filter((n) => n.className === "til-goal").map((n) => n.textContent);
+  assert.deepEqual(headings, ["2. Describe mining", "Other notes"]);
+  const buttons = flat(root).filter((n) => n.tag === "button").map((n) => n.textContent);
+  assert.ok(buttons.includes("Start writing"));
+  delete globalThis.document;
 });

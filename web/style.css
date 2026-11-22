@@ -100,6 +100,9 @@ h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .dot.yellow { background: var(--warn); box-shadow: 0 0 8px var(--warn-glow); }
 .dot.green { background: var(--ok); box-shadow: 0 0 8px var(--ok-glow); }
 
+.til-group { display: grid; gap: var(--gap-sm); }
+.til-goal { margin: 0; font-size: 14px; font-weight: 500; }
+.til-group + .til-group { margin-top: var(--gap); }
 .til-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--gap); }
 .til-line { display: grid; gap: var(--gap-sm); justify-items: start; }
 .til-text { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }

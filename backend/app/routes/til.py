@@ -20,15 +20,22 @@ class GreenPiece(BaseModel):
     transcript: str = Field(default="", max_length=2000)
 
 
+class Goal(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    text: str = Field(min_length=1, max_length=200)
+
+
 class TilRequest(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     greenPieces: list[GreenPiece] = Field(max_length=20)
     redPieces: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=20)
+    goals: list[Goal] = Field(default=[], max_length=3)
 
 
 class LlmLine(BaseModel):
     text: str = Field(min_length=1, max_length=400)
     sourceId: str = Field(min_length=1, max_length=64)
+    goalId: str = Field(default="", max_length=64)
 
 
 class LlmCard(BaseModel):
@@ -38,6 +45,7 @@ class LlmCard(BaseModel):
 class Line(BaseModel):
     text: str
     sourceId: str
+    goalId: str = ""
 
 
 class TilResponse(BaseModel):
@@ -57,7 +65,12 @@ def rules_lines(req: TilRequest) -> list[Line]:
 
 def traced_lines(req: TilRequest, card: LlmCard) -> list[Line]:
     known = {p.sourceId for p in req.greenPieces}
-    kept = [Line(text=clip(l.text), sourceId=l.sourceId) for l in card.lines if l.sourceId in known]
+    goal_ids = {g.id for g in req.goals}
+    kept = [
+        Line(text=clip(l.text), sourceId=l.sourceId, goalId=l.goalId if l.goalId in goal_ids else "")
+        for l in card.lines
+        if l.sourceId in known
+    ]
     return kept[:MAX_LINES]
 
 

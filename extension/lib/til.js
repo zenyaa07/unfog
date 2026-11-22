@@ -6,7 +6,7 @@ const clip = (text, n) => {
   return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
 };
 
-const LIMITS = { question: 300, label: 60, sourceText: 600, transcript: 2000, pieces: 20 };
+const LIMITS = { question: 300, label: 60, sourceText: 600, transcript: 2000, pieces: 20, goals: 3, goalText: 200 };
 
 export function isHttpUrl(url) {
   try {
@@ -42,6 +42,7 @@ export function tilRequest(session) {
     question: clip(session.question, LIMITS.question),
     greenPieces: greenPieces.slice(0, LIMITS.pieces),
     redPieces: session.pieces.filter((p) => p.state === "red").map((p) => clip(p.label, LIMITS.label)).slice(0, LIMITS.pieces),
+    goals: (session.goals ?? []).slice(0, LIMITS.goals).map((g) => ({ id: g.id, text: clip(g.text, LIMITS.goalText) })),
   };
 }
 
@@ -69,6 +70,28 @@ export function hostname(url) {
   } catch {
     return url;
   }
+}
+
+export function groupLines(card, session) {
+  const lines = tracedLines(card, session);
+  const goals = session.goals ?? [];
+  const groups = goals
+    .map((g, i) => ({ number: i + 1, text: g.text, lines: lines.filter((l) => l.goalId === g.id) }))
+    .filter((g) => g.lines.length);
+  const known = new Set(goals.map((g) => g.id));
+  return { groups, other: lines.filter((l) => !known.has(l.goalId)) };
+}
+
+export function notesOutline(card, session) {
+  const { groups, other } = groupLines(card, session);
+  const bullet = (l) => {
+    const url = session.sources.find((x) => x.id === l.sourceId)?.url ?? "";
+    return `- ${l.text} (source: ${url ? hostname(url) : "source"})`;
+  };
+  const blocks = groups.map((g) => [`## ${g.number}. ${g.text}`, ...g.lines.map(bullet)]);
+  if (other.length) blocks.push(["## Other notes", ...other.map(bullet)]);
+  if (card.stillRed.length) blocks.push(["## Still unclear", ...card.stillRed.map((x) => `- ${x}`)]);
+  return `${blocks.map((b) => b.join("\n")).join("\n\n")}\n`;
 }
 
 export function toMarkdown(card, session) {
@@ -109,9 +132,8 @@ function dotList(title, labels, kind) {
 
 export function renderTil(root, card, session, { onClose } = {}) {
   root.replaceChildren();
-  const lines = tracedLines(card, session);
-  const list = el("ol", "til-lines");
-  for (const l of lines) {
+  const { groups, other } = groupLines(card, session);
+  const lineItem = (l) => {
     const s = session.sources.find((x) => x.id === l.sourceId);
     const item = el("li", "til-line");
     item.append(el("span", "til-text", l.text));
@@ -124,10 +146,19 @@ export function renderTil(root, card, session, { onClose } = {}) {
     }
     chip.title = s.text;
     item.append(chip);
-    list.append(item);
-  }
-  if (lines.length) root.append(list);
-  else root.append(el("p", "muted", "Nothing sourced to show yet. Explain a piece out loud to turn it green."));
+    return item;
+  };
+  const section = (heading, lines) => {
+    const wrap = el("div", "til-group");
+    if (heading) wrap.append(el("p", "til-goal", heading));
+    const list = el("ul", "til-lines");
+    list.append(...lines.map(lineItem));
+    wrap.append(list);
+    root.append(wrap);
+  };
+  for (const g of groups) section(`${g.number}. ${g.text}`, g.lines);
+  if (other.length) section(groups.length ? "Other notes" : "", other);
+  if (!groups.length && !other.length) root.append(el("p", "muted", "Nothing sourced to show yet. Explain a piece out loud to turn it green."));
 
   if (card.stillRed.length) root.append(dotList("Still unclear", card.stillRed, "red"));
   const building = stillBuilding(session);
@@ -135,14 +166,14 @@ export function renderTil(root, card, session, { onClose } = {}) {
   if (card.provider === "rules") console.debug("[unfog]", "til card: lines are source sentences, not rewritten");
 
   const actions = el("div", "til-actions");
-  const copy = el("button", "btn", "Copy for your writing tool");
+  const copy = el("button", "btn", "Start writing");
   copy.type = "button";
   const done = el("span", "til-copied muted", "");
   done.setAttribute("aria-live", "polite");
   copy.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(toMarkdown(card, session));
-      done.textContent = "Copied";
+      await navigator.clipboard.writeText(notesOutline(card, session));
+      done.textContent = "Copied. Paste it into your writing tool.";
     } catch {
       done.textContent = "Couldn't copy. Allow clipboard access and try again.";
     }
