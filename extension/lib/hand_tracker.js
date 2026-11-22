@@ -13,7 +13,7 @@ async function loadLandmarker() {
   });
 }
 
-export function startHandTracker(video, onFrame) {
+export function startHandTracker(video, onFrame, onError = () => {}) {
   let stopped = false;
   let stream = null;
   let timer = 0;
@@ -44,6 +44,7 @@ export function startHandTracker(video, onFrame) {
     landmarkerPromise = null;
     console.debug("[unfog]", "hand tracker failed", err);
     stop();
+    onError(err);
   });
 
   return stop;

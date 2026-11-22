@@ -8,7 +8,7 @@ import { buildDemoBundle } from "../lib/demo_export.js";
 import { startTutor, nextTutorStep, shouldResendWithTranscript, MAX_FOLLOW_UPS } from "../lib/tutor.js";
 import { nextStep, markerNumbers, I_GET_IT } from "../lib/next_step.js";
 import { playExplainer } from "../lib/explainer3d.js";
-import { isThumbsUp } from "../lib/gestures.js";
+import { isThumbsUp, createMissTolerance } from "../lib/gestures.js";
 import { startHandTracker } from "../lib/hand_tracker.js";
 import { createDwell } from "../lib/dwell.js";
 import { explainerCandidates, latestMissingPiece, sourceSentenceId } from "../lib/explainer_timeline.js";
@@ -129,15 +129,25 @@ function syncGestureCam(pieceId) {
   stopGestureCam();
   if (!pieceId) return;
   const dwell = createDwell({ holdMs: 600 });
+  const held = createMissTolerance(2);
   gestureCam.hidden = false;
-  gesture = {
-    pieceId,
-    stop: startHandTracker(gestureCam, (landmarks) => {
-      if (!dwell.update(isThumbsUp(landmarks) ? "up" : null, performance.now())) return;
+  const current = { pieceId };
+  current.stop = startHandTracker(
+    gestureCam,
+    (landmarks) => {
+      if (!dwell.update(held(isThumbsUp(landmarks)) ? "up" : null, performance.now())) return;
       stopGestureCam();
       startVoiceCheck(pieceId);
-    }),
-  };
+    },
+    (err) => {
+      if (gesture === current) gestureCam.hidden = true;
+      if (err?.name === "NotAllowedError" && !permissionTabOpened) {
+        permissionTabOpened = true;
+        chrome.tabs.create({ url: chrome.runtime.getURL("permission/permission.html") });
+      }
+    },
+  );
+  gesture = current;
 }
 
 nextStepBtn.addEventListener("click", () => {

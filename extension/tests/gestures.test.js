@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isThumbsUp, isPointing } from "../lib/gestures.js";
+import { isThumbsUp, isPointing, createMissTolerance } from "../lib/gestures.js";
 import { createDwell } from "../lib/dwell.js";
 
 const p = (x, y) => ({ x, y, z: 0 });
@@ -56,4 +56,26 @@ test("a held thumbs up fires once at 600 ms", () => {
   d.update("up", 0);
   assert.equal(d.update("up", 599), null);
   assert.equal(d.update("up", 600), "up");
+});
+
+test("up to 2 missed frames keep the hold, 3 reset it, one frame never fires", () => {
+  const d = createDwell({ holdMs: 600 });
+  const tol = createMissTolerance(2);
+  const step = (up, t) => d.update(tol(up) ? "up" : null, t);
+  assert.equal(step(true, 0), null);
+  assert.equal(step(false, 70), null);
+  assert.equal(step(false, 140), null);
+  assert.equal(step(true, 600), "up");
+
+  const d2 = createDwell({ holdMs: 600 });
+  const tol2 = createMissTolerance(2);
+  const step2 = (up, t) => d2.update(tol2(up) ? "up" : null, t);
+  step2(true, 0);
+  step2(false, 70); step2(false, 140); step2(false, 210);
+  assert.equal(step2(true, 600), null);
+
+  const d3 = createDwell({ holdMs: 600 });
+  const tol3 = createMissTolerance(2);
+  assert.equal(d3.update(tol3(true) ? "up" : null, 0), null);
+  for (const t of [70, 140, 700]) assert.equal(d3.update(tol3(false) ? "up" : null, t), null);
 });
