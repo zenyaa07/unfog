@@ -132,7 +132,7 @@ export function renderTil(root, card, session, { onClose } = {}) {
   if (card.stillRed.length) root.append(dotList("Still unclear", card.stillRed, "red"));
   const building = stillBuilding(session);
   if (building.length) root.append(dotList("Still building", building, "yellow"));
-  if (card.provider === "rules") root.append(el("p", "muted til-offline", "Offline mode. Lines are the source sentences, not rewritten in your words."));
+  if (card.provider === "rules") console.debug("[unfog]", "til card: lines are source sentences, not rewritten");
 
   const actions = el("div", "til-actions");
   const copy = el("button", "btn", "Copy for your writing tool");

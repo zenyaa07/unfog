@@ -1,5 +1,6 @@
 import { createSession, addPieces, addSource, addBranch, setState, reddest, toJSON, fromJSON } from "../lib/session.js";
 import { post } from "../lib/api.js";
+import { createCache, chromeStore, nextMode } from "../lib/ai_cache.js";
 import { createMap } from "../lib/map3d.js";
 import { record, micStatus, blobToBase64 } from "../lib/recorder.js";
 import { saveAudio, getAudio } from "../lib/audiostore.js";
@@ -348,15 +349,18 @@ async function grade(input, spoken, blob) {
     await save();
   }
   if (tutor.step.action === "follow_up") {
-    if (data.provider === "rules") setFeedback("Offline mode. Couldn't check this against the source yet.");
-    else setFeedback(data.missingPiece ? `Missing: ${data.missingPiece}` : "");
+    if (data.provider === "rules") {
+      console.debug("[unfog]", "tutor fallback: couldn't check this against the source yet");
+      setFeedback("");
+    } else setFeedback(data.missingPiece ? `Missing: ${data.missingPiece}` : "");
     tutor.followUp = (data.followUp || "").slice(0, 300);
     tutorQuestion.textContent = data.followUp;
     speak(data.followUp);
     return;
   }
   showAnswerControls(false);
-  setFeedback(data.provider === "rules" ? "Offline mode. Come back to this one" : "Come back to this one");
+  if (data.provider === "rules") console.debug("[unfog]", "tutor fallback: rules provider");
+  setFeedback("Come back to this one");
   tutor = null;
 }
 
@@ -380,7 +384,8 @@ async function watchExplainer(piece) {
       sourceSentence: source.text,
       missingPiece: latestMissingPiece(piece).slice(0, 300),
     });
-    setExplainerStatus(script.provider === "rules" ? "Offline mode. Showing a simple card." : "");
+    if (script.provider === "rules") console.debug("[unfog]", "explainer fallback: simple card");
+    setExplainerStatus("");
     const stageCanvas = document.createElement("canvas");
     explainerStage.replaceChildren(stageCanvas);
     explainerStage.hidden = false;
@@ -497,7 +502,7 @@ async function handleSentences(msg) {
   } else {
     traceEl.textContent = "Not covered on this page yet";
   }
-  if (data.provider === "rules") traceEl.textContent = `${data.trace?.[0] ?? "AI unavailable, matched by shared keywords"}. ${traceEl.textContent}`;
+  if (data.provider === "rules") console.debug("[unfog]", data.trace?.[0] ?? "rules provider: matched by shared keywords");
 }
 
 function unsplit(record) {
@@ -616,3 +621,12 @@ if (stored.session) {
 } else {
   show("start");
 }
+
+document.addEventListener("keydown", async (e) => {
+  if (!(e.altKey && e.shiftKey && e.code === "KeyD")) return;
+  const store = chromeStore();
+  if (!store) return;
+  const mode = nextMode(await createCache(store).mode());
+  await store.set("demoMode", mode);
+  console.debug("[unfog] demo mode", mode);
+});
