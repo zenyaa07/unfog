@@ -529,7 +529,12 @@ async function sendMarkers() {
 
 const shotDone = new Set();
 
-async function captureShots(url, evidences) {
+async function captureShots(url) {
+  const evidences = session.pieces
+    .filter((p) => p.state === "yellow")
+    .map((p) => p.evidence.at(-1))
+    .filter((e) => e?.shotKey && !shotDone.has(e.shotKey) && session.sources.find((x) => x.id === e.sourceId)?.url === url);
+  if (!evidences.length) return;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab) return;
   for (const ev of evidences) {
@@ -574,10 +579,10 @@ async function handleSentences(msg) {
   }
   if (changed) {
     await save();
-    await captureShots(msg.url, session.pieces.filter((p) => p.state === "yellow").map((p) => p.evidence.at(-1)).filter((e) => e?.shotKey && !shotDone.has(e.shotKey) && session.sources.find((x) => x.id === e.sourceId)?.url === url));
     renderTerms();
     sendMarkers();
     traceEl.textContent = `${changed} piece${changed > 1 ? "s" : ""} turned yellow: this page explains ${changed > 1 ? "them" : "it"}`;
+    captureShots(msg.url).then(sendMarkers).catch((err) => console.debug("[unfog]", "screenshot capture failed", err));
   } else {
     traceEl.textContent = "Not covered on this page yet";
   }
