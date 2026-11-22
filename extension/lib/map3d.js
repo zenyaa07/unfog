@@ -365,7 +365,30 @@ export function createMap(canvas, opts = {}) {
     };
     pinned = id;
   }
-  controls.addEventListener("start", () => (pinned = null));
+  let userAt = -Infinity;
+  controls.addEventListener("start", () => {
+    pinned = null;
+    userAt = performance.now();
+  });
+
+  const center = new THREE.Vector3();
+  const tmp = new THREE.Vector3();
+  function autoFrame(dt) {
+    if (!nodes.size) return;
+    center.set(0, 0, 0);
+    for (const node of nodes.values()) center.add(node.mesh.getWorldPosition(tmp));
+    center.divideScalar(nodes.size);
+    let radius = 0;
+    for (const node of nodes.values()) radius = Math.max(radius, node.mesh.getWorldPosition(tmp).distanceTo(center));
+    const k = Math.min(1, dt * 3);
+    const shift = center.clone().sub(controls.target).multiplyScalar(k);
+    controls.target.add(shift);
+    camera.position.add(shift);
+    const dir = camera.position.clone().sub(controls.target);
+    const want = Math.max(9, radius * 2.6 + 5);
+    dir.setLength(dir.length() + (want - dir.length()) * k);
+    camera.position.copy(controls.target).add(dir);
+  }
 
   function setCameraPath(points, durationMs) {
     if (!points?.length) return;
@@ -420,6 +443,7 @@ export function createMap(canvas, opts = {}) {
     stars.rotation.y += reduced ? 0 : DRIFT_RAD_PER_S * 0.3 * dt;
     for (const node of nodes.values()) stepNode(node, now);
     stepFlight(now);
+    if (compact && !flight && !pinned && now - userAt > 4000) autoFrame(dt);
     if (flight) camera.lookAt(controls.target);
     else controls.update();
     writeEdges();
