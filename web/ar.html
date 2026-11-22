@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unfog AR</title>
+  <meta name="description" content="The recorded Unfog session as a map on your desk.">
+  <link rel="stylesheet" href="ar.css">
+</head>
+<body>
+  <main class="start">
+    <p class="eyebrow">Unfog</p>
+    <h1 id="question">Loading the demo</h1>
+    <button id="enter" class="btn" type="button" hidden>Place the map on your desk</button>
+    <p id="status" class="muted" aria-live="polite"></p>
+  </main>
+  <div id="overlay" hidden>
+    <div class="crosshair" aria-hidden="true"></div>
+    <p class="caption">Every piece traced to its source.</p>
+  </div>
+  <script type="module" src="ar.js"></script>
+</body>
+</html>

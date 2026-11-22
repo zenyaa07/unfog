@@ -69,3 +69,4 @@ No accuracy numbers are recorded yet. The targets are goals, not results: the tu
 - Your session and your audio are stored only in your browser.
 - Page sentences and your recording are sent once to the backend for grading. The backend does not store them.
 - The backend logs the size of each AI input and the AI outputs, never audio.
+- The AR demo uses a recorded session.

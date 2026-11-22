@@ -13,6 +13,7 @@
       <p class="eyebrow">Unfog</p>
       <h1 id="question">Loading the demo</h1>
       <p id="banner" class="banner" hidden>Recorded session, real outputs</p>
+      <a id="ar-link" class="btn" href="ar.html" hidden>View on your desk (AR)</a>
     </header>
 
     <section id="empty" class="glass card" hidden>
@@ -46,5 +47,10 @@
   </main>
 
   <script type="module" src="demo.js"></script>
+  <script type="module">
+    navigator.xr?.isSessionSupported("immersive-ar").then((ok) => {
+      document.getElementById("ar-link").hidden = !ok;
+    }).catch(() => {});
+  </script>
 </body>
 </html>

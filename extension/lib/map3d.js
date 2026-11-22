@@ -6,7 +6,7 @@ import { OutputPass } from "../vendor/addons/postprocessing/OutputPass.js";
 import { OrbitControls } from "../vendor/addons/controls/OrbitControls.js";
 import { layoutPositions } from "./layout.js";
 
-const COLORS = {
+export const COLORS = {
   red: new THREE.Color("#FF5A47"),
   yellow: new THREE.Color("#FFB547"),
   green: new THREE.Color("#5BE38A"),
@@ -24,7 +24,7 @@ const MOVE_MS = 600;
 const FLY_MS = 1000;
 const FPS_WINDOW_MS = 2000;
 const FPS_MIN = 30;
-const SIZES = { term: 0.55, piece: 0.32, branch: 0.2 };
+export const SIZES = { term: 0.55, piece: 0.32, branch: 0.2 };
 
 const LABEL_CSS = `
 .map3d-labels {
