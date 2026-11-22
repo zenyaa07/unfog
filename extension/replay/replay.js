@@ -98,7 +98,33 @@ let currentSession = null;
 let cardOpen = false;
 let pausedMs = 0;
 
+let playing = false;
+let playStart = 0;
+let openedAt = 0;
+let resumeVoice = false;
+
+function freezeBar() {
+  const fraction = Math.min(1, (performance.now() - playStart - pausedMs) / TOTAL_MS);
+  progressBar.style.transition = "none";
+  progressBar.style.transform = `scaleX(${fraction})`;
+  resumeVoice = !!voice && !voice.paused && !voice.ended;
+  if (resumeVoice) voice.pause();
+}
+
+function resumeBarAndVoice() {
+  const remaining = Math.max(0, TOTAL_MS - (performance.now() - playStart - pausedMs));
+  void progressBar.offsetWidth;
+  progressBar.style.transition = `transform ${remaining}ms linear`;
+  progressBar.style.transform = "scaleX(1)";
+  if (resumeVoice) voice.play().catch(() => {});
+  resumeVoice = false;
+}
+
 export function closeSourceCard() {
+  if (cardOpen && playing) {
+    pausedMs += performance.now() - openedAt;
+    resumeBarAndVoice();
+  }
   cardOpen = false;
   sourceCard.hidden = true;
 }
@@ -106,16 +132,23 @@ export function closeSourceCard() {
 export function showSourceCard(pieceId) {
   const source = currentSession && sourceFor(currentSession, pieceId);
   if (!source) return false;
+  if (!cardOpen && playing) {
+    openedAt = performance.now();
+    freezeBar();
+  }
   cardOpen = true;
   renderSourceCard(sourceCard, source, closeSourceCard);
   sourceCard.hidden = false;
   return true;
 }
 
-async function holdWhileCardOpen() {
-  const from = performance.now();
-  while (cardOpen) await wait(100);
-  pausedMs += performance.now() - from;
+async function waitUntil(t) {
+  for (;;) {
+    while (cardOpen) await wait(100);
+    const remaining = playStart + pausedMs + t - performance.now();
+    if (remaining <= 0) return;
+    await wait(Math.min(remaining, 100));
+  }
 }
 
 let voice = null;
@@ -133,11 +166,10 @@ async function play(session, map, clips) {
   progressBar.style.transition = `transform ${TOTAL_MS}ms linear`;
   requestAnimationFrame(() => (progressBar.style.transform = "scaleX(1)"));
 
-  const start = performance.now();
+  playStart = performance.now();
+  playing = true;
   for (const [i, k] of path.entries()) {
-    const lag = start + pausedMs + k.t - performance.now();
-    if (lag > 0) await wait(lag);
-    await holdWhileCardOpen();
+    await waitUntil(k.t);
     stopVoice();
     map.update(snaps[i]);
     if (reduced) blink();
@@ -150,7 +182,8 @@ async function play(session, map, clips) {
     }
   }
   const last = path.at(-1);
-  if (last) await wait(Math.max(0, start + pausedMs + last.t + last.dur - performance.now()));
+  if (last) await waitUntil(last.t + last.dur);
+  playing = false;
   stopVoice();
   caption.hidden = true;
   progress.hidden = true;

@@ -2,7 +2,7 @@ export const I_GET_IT = "I get it!";
 
 export function markerNumbers(session) {
   const order = new Map();
-  for (const e of session.events) {
+  for (const e of session.events ?? []) {
     if (e.type === "state_changed" && e.payload.to === "yellow" && !order.has(e.payload.pieceId)) {
       order.set(e.payload.pieceId, order.size + 1);
     }

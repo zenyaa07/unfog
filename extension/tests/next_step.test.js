@@ -70,3 +70,7 @@ test("opened yellow piece asks to explain, button label is I get it!", () => {
   assert.equal(nextStep(s).kind, "explain");
   assert.equal(I_GET_IT, "I get it!");
 });
+
+test("markerNumbers tolerates a session without events", () => {
+  assert.equal(markerNumbers({}).size, 0);
+});

@@ -105,7 +105,8 @@ function renderNextStep() {
   const step = nextStep(session);
   nextAction = step;
   nextStepText.textContent = step.text;
-  nextStepBtn.hidden = step.kind !== "read" && step.kind !== "explain";
+  const tutorOnThisPiece = tutor?.pieceId === step.pieceId && !tutorCard.hidden;
+  nextStepBtn.hidden = (step.kind !== "read" && step.kind !== "explain") || tutorOnThisPiece;
   nextStepBtn.textContent = step.kind === "read" ? "Show me" : I_GET_IT;
 }
 
@@ -247,6 +248,7 @@ function openTutor(pieceId) {
   setFeedback("");
   explainBtn.hidden = false;
   showAnswerControls(false);
+  renderNextStep();
 }
 
 function beginVoiceCheck() {
@@ -382,6 +384,7 @@ async function grade(input, spoken, blob) {
     showAnswerControls(false);
     setFeedback("You explained it. This piece is green.", true);
     tutor = null;
+    renderNextStep();
     return;
   }
   if (data.missingPiece && data.provider !== "rules") {
@@ -402,6 +405,7 @@ async function grade(input, spoken, blob) {
   if (data.provider === "rules") console.debug("[unfog]", "tutor fallback: rules provider");
   setFeedback("Come back to this one");
   tutor = null;
+  renderNextStep();
 }
 
 function setExplainerStatus(text) {
