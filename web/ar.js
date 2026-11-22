@@ -4,7 +4,7 @@ import { replaySnapshots } from "./lib/camera_path.js";
 import { sourceFor } from "./lib/source_link.js";
 import { arNodes } from "./lib/ar_nodes.js";
 import { createDwell } from "./lib/dwell.js";
-import { smooth, nearestNode } from "./lib/hand_math.js";
+import { smooth, nearestNode, camToOverlay } from "./lib/hand_math.js";
 import { loadDemoBundle } from "./demo_session.js";
 
 const SCALE = 0.04;
@@ -17,6 +17,7 @@ const CARD_LIFT = 0.12;
 const TIP_HOLD_MS = 500;
 const HAND_EVERY = 3;
 const CAM_W = 256;
+const MAX_FAILS = 30;
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 // Not published in the npm package, so it comes from Google's model host.
 const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
@@ -70,6 +71,7 @@ let binding = null;
 let cam = null;
 let frameCount = 0;
 let tip = null;
+let fails = 0;
 
 function buildMap(snapshot) {
   const nodes = arNodes(snapshot, SCALE);
@@ -183,10 +185,14 @@ async function loadHand() {
   try {
     const { FilesetResolver, HandLandmarker } = await import(`${MP}/vision_bundle.mjs`);
     const files = await FilesetResolver.forVisionTasks(`${MP}/wasm`);
-    hand = await HandLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: HAND_MODEL, delegate: "GPU" },
+    const make = (delegate) => HandLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: HAND_MODEL, delegate },
       runningMode: "VIDEO",
       numHands: 1,
+    });
+    hand = await make("GPU").catch((e) => {
+      console.debug("[unfog]", "hand GPU delegate failed, trying CPU", e);
+      return make("CPU");
     });
   } catch (e) {
     console.debug("[unfog]", "hand tracking unavailable", e);
@@ -235,24 +241,32 @@ function screenNodes(viewer) {
 }
 
 function fingertip(now, frame, viewer) {
-  if (!hand || !mapGroup.visible || ++frameCount % HAND_EVERY) return undefined;
+  if (!hand || !mapGroup.visible) {
+    tipDot.style.display = "none";
+    return undefined;
+  }
+  if (++frameCount % HAND_EVERY) return undefined;
   try {
     const img = readCamera(frame);
     if (!img) return undefined;
     const lm = hand.detectForVideo(img, now).landmarks[0]?.[8];
+    fails = 0;
     if (!lm) {
       tip = null;
       tipDot.style.display = "none";
       return null;
     }
-    tip = smooth(tip, { x: lm.x * innerWidth, y: lm.y * innerHeight });
+    tip = smooth(tip, camToOverlay(lm, img.width, img.height, innerWidth, innerHeight));
     tipDot.style.display = "block";
     tipDot.style.transform = `translate(${tip.x}px, ${tip.y}px)`;
     return nearestNode(tip, screenNodes(viewer));
   } catch (e) {
-    console.debug("[unfog]", "fingertip off", e);
-    hand = null;
-    tipDot.style.display = "none";
+    console.debug("[unfog]", "fingertip frame skipped", e);
+    if (++fails >= MAX_FAILS) {
+      console.debug("[unfog]", "fingertip off after repeated failures");
+      hand = null;
+      tipDot.style.display = "none";
+    }
     return undefined;
   }
 }
@@ -304,6 +318,7 @@ async function enterAr() {
     binding = null;
     cam = null;
     tip = null;
+    fails = 0;
     tipDot.style.display = "none";
     renderer.setAnimationLoop(null);
   });
