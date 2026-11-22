@@ -27,6 +27,10 @@
   --card-w: min(520px, calc(100vw - 2 * var(--edge-gap)));
   --fade: 700ms;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cursor-size: 28px;
+  --cursor-color: #8FD3FF;
+  --cursor-glow: rgba(143, 211, 255, 0.6);
+  --cam-size: 72px;
 }
 
 * { box-sizing: border-box; }
@@ -140,3 +144,15 @@ h2 { margin: 0; font-size: 24px; font-weight: 600; }
 .source-card .btn { text-decoration: none; padding: var(--gap-sm) var(--pad); }
 .source-close { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
 .source-close:hover, .source-close:focus-visible { color: var(--text); }
+
+.hand-bar { position: fixed; top: var(--gap); right: var(--gap); display: flex; align-items: center; gap: var(--gap-sm); z-index: 3; }
+.hand-toggle { padding: var(--gap-sm) var(--gap); font-size: 14px; }
+.hand-toggle[aria-pressed="true"] { background: var(--glass-strong); border-color: var(--cursor-color); }
+.hand-cam { width: var(--cam-size); height: var(--cam-size); border-radius: 50%; object-fit: cover; transform: scaleX(-1); border: 1px solid var(--edge); }
+.hand-cursor {
+  position: fixed; left: 0; top: 0; width: var(--cursor-size); height: var(--cursor-size); margin: calc(var(--cursor-size) / -2) 0 0 calc(var(--cursor-size) / -2);
+  border-radius: 50%; pointer-events: none; z-index: 4;
+  background: var(--cursor-color); box-shadow: 0 0 16px 6px var(--cursor-glow); opacity: 0.45;
+  transition: opacity 150ms var(--ease);
+}
+.hand-cursor.pointing { opacity: 1; }

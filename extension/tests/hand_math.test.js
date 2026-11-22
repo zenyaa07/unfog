@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { smooth, nearestNode, camToOverlay } from "../lib/hand_math.js";
+import { smooth, nearestNode, camToOverlay, tipToNdc } from "../lib/hand_math.js";
 
 test("smooth with no previous returns next", () => {
   assert.deepEqual(smooth(null, { x: 3, y: 7 }), { x: 3, y: 7 });
@@ -24,4 +24,13 @@ test("camToOverlay aspect-fills a wider camera image and crops the sides", () =>
   // 200x100 camera on a 100x100 overlay: scale 1, 50 px cut from each side.
   assert.deepEqual(camToOverlay({ x: 0.5, y: 0.5 }, 200, 100, 100, 100), { x: 50, y: 50 });
   assert.deepEqual(camToOverlay({ x: 0.25, y: 0 }, 200, 100, 100, 100), { x: 0, y: 0 });
+});
+
+test("tipToNdc mirrors x by default", () => {
+  assert.deepEqual(tipToNdc({ x: 0, y: 0 }), { x: 1, y: 1 });
+  assert.deepEqual(tipToNdc({ x: 0.5, y: 0.5 }), { x: 0, y: 0 });
+});
+
+test("tipToNdc unmirrored keeps x direction", () => {
+  assert.deepEqual(tipToNdc({ x: 0, y: 1 }, false), { x: -1, y: -1 });
 });

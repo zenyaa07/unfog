@@ -328,6 +328,12 @@ export function createMap(canvas, opts = {}) {
   function onPointerLeave() {
     hovered = null;
   }
+  function pickAt(ndcX, ndcY) {
+    pointer.set(ndcX, ndcY);
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects([...nodes.values()].map((n) => n.mesh), false)[0];
+    return hit ? hit.object.userData.id : null;
+  }
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerleave", onPointerLeave);
   let downAt = null;
@@ -478,5 +484,5 @@ export function createMap(canvas, opts = {}) {
     overlay.remove();
   }
 
-  return { update, flyTo, setCameraPath, glideTo, dispose };
+  return { update, flyTo, setCameraPath, glideTo, pickAt, dispose };
 }

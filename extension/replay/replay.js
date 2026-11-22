@@ -4,6 +4,10 @@ import { getAudio } from "../lib/audiostore.js";
 import { post } from "../lib/api.js";
 import { loadTil } from "../lib/til.js";
 import { sourceFor, renderSourceCard } from "../lib/source_link.js";
+import { startHandTracker } from "../lib/hand_tracker.js";
+import { isPointing, createMissTolerance } from "../lib/gestures.js";
+import { smooth, tipToNdc } from "../lib/hand_math.js";
+import { createDwell } from "../lib/dwell.js";
 import { buildPath, replaySnapshots, TOTAL_MS } from "../lib/camera_path.js";
 
 const stage = document.getElementById("stage");
@@ -19,6 +23,9 @@ const progress = document.getElementById("progress");
 const progressBar = document.getElementById("progress-bar");
 const endCard = document.getElementById("end-card");
 const sourceCard = document.getElementById("source-card");
+const handToggle = document.getElementById("hand-toggle");
+const handCam = document.getElementById("hand-cam");
+const handCursor = document.getElementById("hand-cursor");
 
 const GLIDE_MAX_MS = 2200;
 const OUTRO_MS = 2600;
@@ -200,6 +207,52 @@ async function play(session, map, clips) {
   });
 }
 
+let stopHand = null;
+let permissionTabOpened = false;
+
+function stopHandControl() {
+  stopHand?.();
+  stopHand = null;
+  handCam.hidden = true;
+  handCursor.hidden = true;
+  handToggle.textContent = "Use your hand";
+  handToggle.setAttribute("aria-pressed", "false");
+}
+
+function startHandControl(map) {
+  const dwell = createDwell({ holdMs: 500 });
+  const held = createMissTolerance(2);
+  let tip = null;
+  handToggle.textContent = "Stop hand";
+  handToggle.setAttribute("aria-pressed", "true");
+  handCam.hidden = false;
+  stopHand = startHandTracker(
+    handCam,
+    (landmarks) => {
+      const pointing = held(isPointing(landmarks));
+      if (landmarks) tip = smooth(tip, tipToNdc(landmarks[8]));
+      else if (!pointing) tip = null;
+      handCursor.hidden = !tip;
+      if (!tip) return dwell.update(null, performance.now());
+      handCursor.style.transform = `translate(${((tip.x + 1) / 2) * innerWidth}px, ${((1 - tip.y) / 2) * innerHeight}px)`;
+      handCursor.classList.toggle("pointing", pointing);
+      const id = pointing && !cardOpen ? map.pickAt(tip.x, tip.y) : null;
+      const opened = dwell.update(id, performance.now());
+      if (opened) showSourceCard(opened);
+    },
+    (err) => {
+      stopHandControl();
+      if (err?.name === "NotAllowedError" && !permissionTabOpened) {
+        permissionTabOpened = true;
+        chrome.tabs.create({ url: chrome.runtime.getURL("permission/permission.html") });
+      }
+    },
+  );
+}
+
+document.addEventListener("visibilitychange", () => document.hidden && stopHandControl());
+addEventListener("pagehide", stopHandControl);
+
 const { session, error } = await loadSession();
 if (error) {
   questionEl.textContent = "Nothing to replay";
@@ -214,6 +267,8 @@ if (error) {
     statusEl.textContent = "3D isn't available in this browser.";
   }
   if (map) {
+    handToggle.hidden = false;
+    handToggle.addEventListener("click", () => (stopHand ? stopHandControl() : startHandControl(map)));
     map.glideTo(OVERVIEW.from, OVERVIEW.target, 0);
     const clips = await loadAudio(session).catch(() => new Map());
     if (!session.events?.length) {

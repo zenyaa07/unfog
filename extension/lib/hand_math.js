@@ -20,3 +20,7 @@ export function camToOverlay(p, camW, camH, viewW, viewH) {
   const s = Math.max(viewW / camW, viewH / camH);
   return { x: p.x * camW * s + (viewW - camW * s) / 2, y: p.y * camH * s + (viewH - camH * s) / 2 };
 }
+
+export function tipToNdc(tip, mirrored = true) {
+  return { x: mirrored ? 1 - 2 * tip.x : 2 * tip.x - 1, y: 1 - 2 * tip.y };
+}
