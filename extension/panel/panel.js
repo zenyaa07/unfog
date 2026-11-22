@@ -20,6 +20,8 @@ const downloadDemoBtn = document.getElementById("download-demo");
 const questionInput = document.getElementById("question");
 const startBtn = document.getElementById("start");
 const titleEl = document.getElementById("question-title");
+const goalsEl = document.getElementById("goals");
+const startError = document.getElementById("start-error");
 const termsEl = document.getElementById("terms");
 const traceEl = document.getElementById("trace");
 const retryBtn = document.getElementById("retry");
@@ -537,6 +539,14 @@ async function splitTerm(record) {
 
 function openMap() {
   titleEl.textContent = session.question;
+  goalsEl.replaceChildren(
+    ...(session.goals ?? []).map((g) => {
+      const li = document.createElement("li");
+      li.textContent = g.text;
+      return li;
+    }),
+  );
+  goalsEl.hidden = !session.goals?.length;
   show("map");
   ensureMap();
   renderTerms();
@@ -547,15 +557,34 @@ questionInput.addEventListener("input", () => {
   startBtn.disabled = !questionInput.value.trim();
 });
 questionInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !startBtn.disabled) startBtn.click();
+  if (e.key === "Enter" && !e.shiftKey && !startBtn.disabled) {
+    e.preventDefault();
+    startBtn.click();
+  }
 });
 
 startBtn.addEventListener("click", async () => {
+  const brief = questionInput.value.trim();
+  startBtn.disabled = true;
+  startError.hidden = true;
+  let goals = [];
+  try {
+    const data = await post("/goals", { brief });
+    goals = data.goals;
+    console.debug("[unfog]", "goals provider", data.provider);
+  } catch (err) {
+    console.debug("[unfog]", "goals failed", err);
+    startError.hidden = false;
+    startBtn.disabled = false;
+    return;
+  }
   ended = false;
   resolved.clear();
   directions = [];
   directionsKey = "";
-  session = createSession(questionInput.value.trim());
+  const firstLine = brief.split("
+").find((l) => l.trim()) ?? brief;
+  session = createSession(firstLine.trim().slice(0, 300), Date.now, goals);
   session.terms = [];
   await save();
   await chrome.runtime.sendMessage({ type: "START" });

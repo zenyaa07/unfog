@@ -10,8 +10,9 @@
   <main id="screen-start" class="screen" hidden>
     <section class="glass card">
       <h1>Unfog</h1>
-      <label for="question">What are you trying to understand?</label>
-      <input id="question" type="text" autocomplete="off" placeholder="e.g. How does backpropagation work?">
+      <label for="question">Paste your assignment brief</label>
+      <textarea id="question" rows="6" maxlength="2000" autocomplete="off" placeholder="e.g. Explain how blockchain prevents fraud. Give one real example. Discuss limits."></textarea>
+      <p id="start-error" class="tutor-feedback" role="alert" hidden>Could not read the brief. Check the connection and try again.</p>
       <button id="start" class="btn" type="button">Start</button>
     </section>
   </main>
@@ -21,6 +22,7 @@
       <p id="question-title" class="title"></p>
       <button id="end" class="btn" type="button">End</button>
     </header>
+    <ol id="goals" class="goals" aria-label="Assignment goals" hidden></ol>
     <canvas id="map"></canvas>
     <section id="terms-card" class="glass card confused" hidden>
       <h2>Confused terms</h2>

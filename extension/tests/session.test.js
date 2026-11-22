@@ -109,7 +109,7 @@ test("restore_from_json", () => {
   setState(s, "p1", "yellow", { sourceId: "s1" });
   const wire = JSON.parse(JSON.stringify(toJSON(s)));
   assert.deepEqual(Object.keys(wire).sort(), [
-    "branches", "events", "id", "pieces", "question", "sources", "startedAt",
+    "branches", "events", "goals", "id", "pieces", "question", "sources", "startedAt",
   ]);
   const r = fromJSON(wire);
   assert.deepEqual(toJSON(r), wire);
@@ -126,4 +126,16 @@ test("addSource stores a source once and logs it", async () => {
   assert.equal(s.sources.length, 1);
   assert.deepEqual(s.sources[0], { id: "s-1", text: "A sentence.", url: "https://x.test" });
   assert.equal(s.events.filter((e) => e.type === "source_added").length, 1);
+});
+
+test("createSession stores goals and defaults to empty", () => {
+  assert.equal(createSession("q", clock(), [{ id: "g1", text: "t" }]).goals.length, 1);
+  assert.deepEqual(createSession("q", clock()).goals, []);
+});
+
+test("fromJSON keeps goals and defaults old sessions to empty", () => {
+  const s = createSession("q", clock(), [{ id: "g1", text: "t" }]);
+  assert.deepEqual(fromJSON(toJSON(s)).goals, [{ id: "g1", text: "t" }]);
+  const { goals, ...old } = toJSON(s);
+  assert.deepEqual(fromJSON(old).goals, []);
 });

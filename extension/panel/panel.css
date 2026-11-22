@@ -151,3 +151,6 @@ textarea:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .explainer-list .btn { padding: 6px 12px; font-size: 13px; }
 .explainer-stage { position: fixed; inset: 0; z-index: 10; background: var(--space-2); }
 .explainer-stage canvas { width: 100%; height: 100%; display: block; }
+
+.goals { margin: 0; padding: 0 0 0 var(--pad); display: grid; gap: var(--gap-sm); font-size: 13px; color: var(--muted); }
+.goals li::marker { color: var(--text); font-weight: 500; }

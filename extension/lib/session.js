@@ -10,10 +10,11 @@ function findPiece(s, pieceId) {
   return piece;
 }
 
-export function createSession(question, now = Date.now) {
+export function createSession(question, now = Date.now, goals = []) {
   const s = {
     id: globalThis.crypto.randomUUID(),
     question,
+    goals,
     startedAt: now(),
     pieces: [],
     branches: [],
@@ -75,6 +76,7 @@ export function toJSON(s) {
 
 export function fromJSON(obj, now = Date.now) {
   const s = JSON.parse(JSON.stringify(obj));
+  s.goals ??= [];
   clocks.set(s, now);
   return s;
 }

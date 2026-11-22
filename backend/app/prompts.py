@@ -100,3 +100,16 @@ def til_prompt(req) -> str:
         "Return JSON only:\n"
         '{"lines": [{"text": str, "sourceId": str}]}'
     )
+
+
+def goals_prompt(brief: str) -> str:
+    return (
+        "You read a university assignment brief and turn it into exactly 3 short goals the "
+        "student must meet.\n"
+        f'Assignment brief: "{brief}"\n'
+        "Each goal is one plain-English line of at most 90 characters, starting with a verb "
+        "(for example, \"Explain how a hash links two blocks\"). Cover the whole brief and do "
+        "not add requirements that are not in it.\n"
+        "Return JSON only:\n"
+        '{"goals": [{"text": str}, {"text": str}, {"text": str}]}'
+    )
