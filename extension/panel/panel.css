@@ -17,6 +17,7 @@
   --ok: #5BE38A;
   --radius: 12px;
   --radius-lg: 20px;
+  --cam-size: 56px;
   --gap: 14px;
   --gap-sm: 8px;
   --pad: 16px;
@@ -156,6 +157,7 @@ textarea:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .goals li::marker { color: var(--text); font-weight: 500; }
 
 .next-step-text { margin: 0; font-size: 22px; font-weight: 500; line-height: 1.25; }
+.gesture-cam { width: var(--cam-size); height: var(--cam-size); border-radius: 50%; object-fit: cover; transform: scaleX(-1); }
 .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--gap-sm) var(--gap); font-size: 12px; color: var(--muted); }
 .legend li { display: flex; align-items: center; gap: var(--gap-sm); }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }

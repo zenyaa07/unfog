@@ -8,6 +8,9 @@ import { buildDemoBundle } from "../lib/demo_export.js";
 import { startTutor, nextTutorStep, shouldResendWithTranscript, MAX_FOLLOW_UPS } from "../lib/tutor.js";
 import { nextStep, markerNumbers, I_GET_IT } from "../lib/next_step.js";
 import { playExplainer } from "../lib/explainer3d.js";
+import { isThumbsUp } from "../lib/gestures.js";
+import { startHandTracker } from "../lib/hand_tracker.js";
+import { createDwell } from "../lib/dwell.js";
 import { explainerCandidates, latestMissingPiece, sourceSentenceId } from "../lib/explainer_timeline.js";
 
 const screens = {
@@ -35,6 +38,7 @@ const tutorFeedback = document.getElementById("tutor-feedback");
 const explainBtn = document.getElementById("explain");
 const nextStepText = document.getElementById("next-step-text");
 const nextStepBtn = document.getElementById("next-step-btn");
+const gestureCam = document.getElementById("gesture-cam");
 const micBtn = document.getElementById("mic");
 const typeInsteadBtn = document.getElementById("type-instead");
 const typedForm = document.getElementById("typed-form");
@@ -108,6 +112,32 @@ function renderNextStep() {
   const tutorOnThisPiece = tutor?.pieceId === step.pieceId && !tutorCard.hidden;
   nextStepBtn.hidden = (step.kind !== "read" && step.kind !== "explain") || tutorOnThisPiece;
   nextStepBtn.textContent = step.kind === "read" ? "Show me" : I_GET_IT;
+  syncGestureCam(step.kind === "explain" && !tutorOnThisPiece ? step.pieceId : null);
+}
+
+let gesture = null;
+
+function stopGestureCam() {
+  gesture?.stop();
+  gesture = null;
+  gestureCam.hidden = true;
+}
+
+// Camera is on only during the explain step, so the camera light means "thumbs up now".
+function syncGestureCam(pieceId) {
+  if (gesture?.pieceId === pieceId) return;
+  stopGestureCam();
+  if (!pieceId) return;
+  const dwell = createDwell({ holdMs: 600 });
+  gestureCam.hidden = false;
+  gesture = {
+    pieceId,
+    stop: startHandTracker(gestureCam, (landmarks) => {
+      if (!dwell.update(isThumbsUp(landmarks) ? "up" : null, performance.now())) return;
+      stopGestureCam();
+      startVoiceCheck(pieceId);
+    }),
+  };
 }
 
 nextStepBtn.addEventListener("click", () => {
