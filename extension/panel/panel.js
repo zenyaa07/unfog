@@ -582,8 +582,7 @@ startBtn.addEventListener("click", async () => {
   resolved.clear();
   directions = [];
   directionsKey = "";
-  const firstLine = brief.split("
-").find((l) => l.trim()) ?? brief;
+  const firstLine = brief.split("\n").find((l) => l.trim()) ?? brief;
   session = createSession(firstLine.trim().slice(0, 300), Date.now, goals);
   session.terms = [];
   await save();
