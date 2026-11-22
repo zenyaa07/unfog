@@ -6,6 +6,7 @@ import { record, micStatus, blobToBase64 } from "../lib/recorder.js";
 import { saveAudio, getAudio } from "../lib/audiostore.js";
 import { buildDemoBundle } from "../lib/demo_export.js";
 import { startTutor, nextTutorStep, shouldResendWithTranscript, MAX_FOLLOW_UPS } from "../lib/tutor.js";
+import { nextStep } from "../lib/next_step.js";
 import { playExplainer } from "../lib/explainer3d.js";
 import { explainerCandidates, latestMissingPiece, sourceSentenceId } from "../lib/explainer_timeline.js";
 
@@ -32,6 +33,8 @@ const tutorCard = document.getElementById("tutor");
 const tutorQuestion = document.getElementById("tutor-question");
 const tutorFeedback = document.getElementById("tutor-feedback");
 const explainBtn = document.getElementById("explain");
+const nextStepText = document.getElementById("next-step-text");
+const nextStepBtn = document.getElementById("next-step-btn");
 const micBtn = document.getElementById("mic");
 const typeInsteadBtn = document.getElementById("type-instead");
 const typedForm = document.getElementById("typed-form");
@@ -91,9 +94,30 @@ function renderTerms() {
       return li;
     }),
   );
+  renderNextStep();
   retryBtn.hidden = !session.terms.some((t) => unsplit(t) && !pending.has(t.id));
   refreshDirections();
 }
+
+let nextAction = null;
+
+function renderNextStep() {
+  const step = nextStep(session);
+  nextAction = step;
+  nextStepText.textContent = step.text;
+  nextStepBtn.hidden = step.kind !== "read" && step.kind !== "explain";
+  nextStepBtn.textContent = step.kind === "read" ? "Show me" : "I get it!";
+}
+
+nextStepBtn.addEventListener("click", () => {
+  if (!nextAction?.pieceId) return;
+  if (nextAction.kind === "read") {
+    selectPiece(nextAction.pieceId);
+    return;
+  }
+  openTutor(nextAction.pieceId);
+  explainBtn.click();
+});
 
 const pending = new Set();
 
@@ -175,6 +199,13 @@ async function showSource(pieceId) {
 }
 
 function selectPiece(pieceId) {
+  const piece = session?.pieces.find((p) => p.id === pieceId);
+  const evidence = piece?.state === "yellow" && piece.evidence.at(-1);
+  if (evidence && !evidence.openedAt) {
+    evidence.openedAt = Date.now();
+    save();
+    renderNextStep();
+  }
   showSource(pieceId);
   openTutor(pieceId);
 }
