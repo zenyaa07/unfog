@@ -10,7 +10,7 @@ async def embed(texts: list[str]) -> list[list[float]] | None:
     key = os.getenv("GEMINI_API_KEY")
     if not key or not texts:
         return None
-    model = os.getenv("EMBED_MODEL", "text-embedding-004")
+    model = os.getenv("EMBED_MODEL", "gemini-embedding-001")
     body = {
         "requests": [
             {"model": f"models/{model}", "content": {"parts": [{"text": t}]}} for t in texts

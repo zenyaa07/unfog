@@ -5,7 +5,7 @@ import respx
 
 from app import embed as embed_mod
 
-URL = "https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:batchEmbedContents"
+URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents"
 
 
 def run(texts):
@@ -20,7 +20,7 @@ def test_embed_returns_vectors(monkeypatch):
         return_value=httpx.Response(200, json={"embeddings": [{"values": [1, 0]}, {"values": [0, 1]}]})
     )
     assert run(["a", "b"]) == [[1, 0], [0, 1]]
-    assert "models/text-embedding-004" in route.calls[0].request.content.decode()
+    assert "models/gemini-embedding-001" in route.calls[0].request.content.decode()
 
 
 def test_embed_none_without_key(monkeypatch):
