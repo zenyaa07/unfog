@@ -2,7 +2,13 @@
 
 ## What it is
 
-Unfog is a Chrome extension and FastAPI backend for a first-year student researching a topic they don't know yet. You type your question, read normal web pages, and select the words that confuse you. Unfog splits each term into small pieces on a 3D map, finds the sentence on the page that covers each piece, and asks you to explain it out loud. A piece turns green only when the tutor judges your explanation as understood. At the end you get a 3D replay of the session and a Today I Learnt card where every line links to a sentence you actually read.
+Unfog is a Chrome extension and FastAPI backend for a first-year student researching a topic they don't know yet. You type your question, read normal web pages, and select the words that confuse you. Unfog splits each term into small pieces on a fog map: the pieces you have not explained yet stay foggy. It finds the sentence on the page that covers each piece. Press "I get it!" to open the voice check and explain the piece out loud. A piece clears and turns green only when the tutor judges your explanation as understood. At the end you get a 3D replay of the session and a Today I Learnt card where every line links to a sentence you actually read.
+
+The revise step lets you play with the idea before you explain it. For a jet engine, you get a 3D engine (fan, compressor, combustion chamber, turbine, nozzle). Every blade is generated in code, so there is no downloaded model and no live AI generation. You explode the engine, predict what happens, push the fan speed, then explain out loud to the voice check. For machine learning papers there is a learning-rate scene.
+
+The AR recap, "Fog returns", puts the engine on your desk. Parts you have not revisited fog up again over the following days: they stay clear for 24 hours and are fully fogged at 4 days. Tap a fogged part and it slides out, pauses so you can recall it, plays your own earlier explanation, then clears. Tap a clear part to see the paper sentence it came from.
+
+The demo paper is Almutairi et al., "Energetic and Exergetic Analysis of High-Bypass Turbofan Engines for Commercial Aircraft: Part I", Aerospace (MDPI) 13(1):27, 2026, CC BY.
 
 ## Setup
 
@@ -60,6 +66,8 @@ No accuracy numbers are recorded yet. The targets are goals, not results: the tu
 - The AI can be wrong. The tutor's accuracy has not been measured yet.
 - Offline mode (all AI providers failing) uses keyword matching and never awards green.
 - Chrome only.
+- Interactive revise scenes cover jet engine parts and learning rate. Other topics use the AI watch-only explainer.
+- To test the AR recap without waiting, add `?days=N` to its URL. It simulates N days passing, so `?days=3` shows parts that have partly fogged.
 - The free backend sleeps when idle, so the first request can take up to about a minute.
 - The side panel cannot ask for the microphone itself, so Unfog opens a one-time page to grant it. Without the microphone you can type your explanation instead.
 
