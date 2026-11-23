@@ -27,19 +27,21 @@ export function buildEngine(THREE, { envMap = null } = {}) {
     return g;
   };
 
+  const instanced = [];
+  const rx = new THREE.Matrix4();
+  const lift = new THREE.Matrix4();
+  const ry = new THREE.Matrix4();
+
   function bladeRing(material, count, rIn, rOut, chord, thickness, twist) {
-    const ring = new THREE.Group();
-    const bladeGeo = geo(new THREE.BoxGeometry(chord, rOut - rIn, thickness));
+    const mesh = new THREE.InstancedMesh(geo(new THREE.BoxGeometry(chord, rOut - rIn, thickness)), material, count);
+    lift.makeTranslation(0, (rIn + rOut) / 2, 0);
+    ry.makeRotationY(twist);
     for (let i = 0; i < count; i++) {
-      const pivot = new THREE.Group();
-      pivot.rotation.x = (i / count) * Math.PI * 2;
-      const blade = new THREE.Mesh(bladeGeo, material);
-      blade.position.y = (rIn + rOut) / 2;
-      blade.rotation.y = twist;
-      pivot.add(blade);
-      ring.add(pivot);
+      rx.makeRotationX((i / count) * Math.PI * 2);
+      mesh.setMatrixAt(i, rx.clone().multiply(lift).multiply(ry));
     }
-    return ring;
+    instanced.push(mesh);
+    return mesh;
   }
 
   function hub(material, rBack, rFront, length, x = 0) {
@@ -63,7 +65,7 @@ export function buildEngine(THREE, { envMap = null } = {}) {
   function entry(part) {
     const g = new THREE.Group();
     g.name = part;
-    const m = new THREE.MeshStandardMaterial({ color: baseColor, ...METAL, envMap, transparent: true, side: THREE.DoubleSide });
+    const m = new THREE.MeshStandardMaterial({ color: baseColor, ...METAL, envMap, side: THREE.DoubleSide });
     materials.add(m);
     partGroups.set(part, g);
     partMaterials.set(part, [m]);
@@ -138,7 +140,7 @@ export function buildEngine(THREE, { envMap = null } = {}) {
   key.position.set(2, 3, 2.5);
   const rim = new THREE.DirectionalLight(0x9fb4ff, 0.9);
   rim.position.set(-2.5, -1, -2);
-  group.add(hemi, key, rim);
+  const lights = [hemi, key, rim];
 
   const particleGeo = geo(new THREE.BufferGeometry());
   const particleState = Array.from({ length: PARTICLE_COUNT }, (_, i) => ({
@@ -181,6 +183,7 @@ export function buildEngine(THREE, { envMap = null } = {}) {
 
   return {
     group,
+    lights,
     parts: partGroups,
     setExplode(t) {
       explode = Math.min(1, Math.max(0, t));
@@ -196,6 +199,12 @@ export function buildEngine(THREE, { envMap = null } = {}) {
       const clamped = Math.min(1, Math.max(0, f));
       for (const m of mats) {
         m.opacity = 1 - clamped * 0.55;
+        const fogged = clamped > 0;
+        if (m.transparent !== fogged) {
+          m.transparent = fogged;
+          m.depthWrite = !fogged;
+          m.needsUpdate = true;
+        }
         m.color.copy(baseColor).lerp(tint, clamped * FOG_TINT_MIX);
       }
     },
@@ -209,6 +218,8 @@ export function buildEngine(THREE, { envMap = null } = {}) {
     dispose() {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
+      instanced.forEach((m) => m.dispose());
+      lights.forEach((l) => l.dispose?.());
     },
   };
 }
