@@ -99,7 +99,9 @@ export function mountRevise(container, scene, { onPushed } = {}) {
     dispose() {
       cancelAnimationFrame(frame);
       observer.disconnect();
-      [curveGeo, curveMat, ballGeo, ballMat, renderer].forEach((x) => x.dispose());
+      [curveGeo, curveMat, ballGeo, ballMat].forEach((x) => x.dispose());
+      renderer.forceContextLoss();
+      renderer.dispose();
       container.replaceChildren();
     },
   };
@@ -153,6 +155,7 @@ function mountEngine({ THREE, container, canvas, slider, renderer, world, reduce
       cancelAnimationFrame(frame);
       observer.disconnect();
       engine.dispose();
+      renderer.forceContextLoss();
       renderer.dispose();
       container.replaceChildren();
     },

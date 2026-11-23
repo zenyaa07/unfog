@@ -31,3 +31,9 @@ test("explode_one_spaced_and_centred", () => {
 test("parts_in_airflow_order", () => {
   assert.deepEqual(PARTS, ["fan", "compressor", "combustion chamber", "turbine", "nozzle"]);
 });
+
+test("part_for_whole_words_only", async () => {
+  const { partFor } = await import("../lib/engine_parts.js");
+  assert.equal(partFor("infant"), null);
+  assert.equal(partFor("The Fan spins"), "fan");
+});

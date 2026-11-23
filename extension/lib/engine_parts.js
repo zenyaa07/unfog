@@ -6,8 +6,9 @@ const ALIASES = [["combustor", "combustion chamber"]];
 export function partFor(label) {
   const text = String(label ?? "").trim().toLowerCase();
   if (!text) return null;
-  for (const [alias, part] of ALIASES) if (text.includes(alias)) return part;
-  return PARTS.find((part) => text.includes(part)) ?? null;
+  const has = (word) => new RegExp("\\b" + word + "\\b").test(text);
+  for (const [alias, part] of ALIASES) if (has(alias)) return part;
+  return PARTS.find(has) ?? null;
 }
 
 export function explodeOffset(index, t) {
