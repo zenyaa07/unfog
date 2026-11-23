@@ -150,6 +150,16 @@ textarea:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .explainer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gap-sm); }
 .explainer-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
 .explainer-list .btn { padding: 6px 12px; font-size: 13px; }
+.revise { display: grid; gap: var(--gap-sm); }
+.revise-sentence { margin: 0; font-style: italic; color: var(--muted); }
+.revise-predict p { margin: 0 0 var(--gap-sm); }
+.revise-options { display: grid; gap: var(--gap-sm); }
+.revise-options .btn { text-align: left; font-size: 13px; }
+.revise-options .btn[aria-pressed=true] { background: var(--glass-strong); }
+.revise-stage { display: grid; gap: var(--gap-sm); }
+.revise-canvas { width: 100%; height: 220px; display: block; border-radius: var(--radius); }
+.revise-slider { display: grid; gap: 4px; }
+.revise-slider input { width: 100%; accent-color: #F2B33D; }
 .explainer-stage { position: fixed; inset: 0; z-index: 10; background: var(--space-2); }
 .explainer-stage canvas { width: 100%; height: 100%; display: block; }
 

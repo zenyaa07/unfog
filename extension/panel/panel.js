@@ -12,7 +12,9 @@ import { playExplainer } from "../lib/explainer3d.js";
 import { isThumbsUp, createMissTolerance } from "../lib/gestures.js";
 import { startHandTracker } from "../lib/hand_tracker.js";
 import { createDwell } from "../lib/dwell.js";
-import { explainerCandidates, latestMissingPiece, sourceSentenceId } from "../lib/explainer_timeline.js";
+import { latestMissingPiece, sourceSentenceId } from "../lib/explainer_timeline.js";
+import { matchScene, revisablePiece } from "../lib/revise_scenes.js";
+import { mountRevise } from "../lib/revise3d.js";
 
 const screens = {
   start: document.getElementById("screen-start"),
@@ -48,6 +50,12 @@ const endBtn = document.getElementById("end");
 const explainerList = document.getElementById("explainer-list");
 const explainerStatus = document.getElementById("explainer-status");
 const explainerStage = document.getElementById("explainer-stage");
+const reviseBox = document.getElementById("revise");
+const reviseSentence = document.getElementById("revise-sentence");
+const revisePredict = document.getElementById("revise-predict");
+const reviseOptions = document.getElementById("revise-options");
+const reviseStage = document.getElementById("revise-stage");
+const reviseExplain = document.getElementById("revise-explain");
 const typedSendBtn = typedForm.querySelector("button[type=submit]");
 
 const TRACE_STEP_MS = 350;
@@ -484,22 +492,74 @@ async function watchExplainer(piece) {
   }
 }
 
-function showExplainers() {
-  explainerList.replaceChildren();
-  const pieces = explainerCandidates(session.pieces);
-  for (const piece of pieces) {
-    const li = document.createElement("li");
-    const name = document.createElement("span");
-    name.textContent = piece.label;
-    const watch = document.createElement("button");
-    watch.type = "button";
-    watch.className = "btn";
-    watch.textContent = "Watch";
-    watch.addEventListener("click", () => watchExplainer(piece));
-    li.append(name, watch);
-    explainerList.append(li);
+let reviseScene = null;
+
+function resetRevise() {
+  reviseScene?.dispose();
+  reviseScene = null;
+  reviseBox.hidden = true;
+  revisePredict.hidden = true;
+  reviseStage.hidden = true;
+  reviseExplain.hidden = true;
+}
+
+function offerExplain(piece) {
+  reviseBox.hidden = false;
+  reviseExplain.hidden = false;
+  reviseExplain.onclick = () => startVoiceCheck(piece.id);
+}
+
+function startPush(piece, scene) {
+  reviseStage.hidden = false;
+  try {
+    reviseScene = mountRevise(reviseStage, scene, { onPushed: () => offerExplain(piece) });
+  } catch {
+    reviseStage.hidden = true;
+    offerExplain(piece);
   }
-  setExplainerStatus(pieces.length ? "" : "Nothing to revise in 3D. Every piece you explained is green.");
+}
+
+async function revise({ piece, source }) {
+  resetRevise();
+  const scene = matchScene(piece.label, source.text);
+  if (!scene) {
+    await watchExplainer(piece);
+    offerExplain(piece);
+    return;
+  }
+  reviseBox.hidden = false;
+  reviseSentence.textContent = `"${source.text}"`;
+  revisePredict.hidden = false;
+  reviseOptions.replaceChildren(
+    ...scene.options.map((text) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn";
+      b.textContent = text;
+      b.addEventListener("click", () => {
+        if (reviseScene) return;
+        b.setAttribute("aria-pressed", "true");
+        reviseOptions.querySelectorAll("button").forEach((x) => (x.disabled = true));
+        startPush(piece, scene);
+      });
+      return b;
+    }),
+  );
+}
+
+function showExplainers() {
+  resetRevise();
+  const target = revisablePiece(session);
+  const li = document.createElement("li");
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn";
+  btn.textContent = "Revise the foggiest piece";
+  btn.disabled = !target;
+  if (target) btn.addEventListener("click", () => revise(target));
+  li.append(btn);
+  explainerList.replaceChildren(li);
+  setExplainerStatus(target ? "" : "No piece has a source sentence to revise yet.");
 }
 
 function openReplay() {
