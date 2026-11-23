@@ -109,7 +109,7 @@ test("restore_from_json", () => {
   setState(s, "p1", "yellow", { sourceId: "s1" });
   const wire = JSON.parse(JSON.stringify(toJSON(s)));
   assert.deepEqual(Object.keys(wire).sort(), [
-    "branches", "events", "goals", "id", "pieces", "question", "sources", "startedAt",
+    "branches", "events", "goals", "id", "layout", "pieces", "question", "sources", "startedAt",
   ]);
   const r = fromJSON(wire);
   assert.deepEqual(toJSON(r), wire);
@@ -138,4 +138,9 @@ test("fromJSON keeps goals and defaults old sessions to empty", () => {
   assert.deepEqual(fromJSON(toJSON(s)).goals, [{ id: "g1", text: "t" }]);
   const { goals, ...old } = toJSON(s);
   assert.deepEqual(fromJSON(old).goals, []);
+});
+
+test("from_json_defaults_layout", () => {
+  assert.deepEqual(fromJSON({ question: "q", pieces: [], branches: [], sources: [], events: [], startedAt: 0 }).layout, {});
+  assert.deepEqual(createSession("q").layout, {});
 });

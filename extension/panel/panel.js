@@ -1,3 +1,4 @@
+import { placeNewPieces } from "../lib/place.js";
 import { createSession, addPieces, addSource, addBranch, setState, reddest, toJSON, fromJSON } from "../lib/session.js";
 import { post } from "../lib/api.js";
 import { createCache, chromeStore, nextMode } from "../lib/ai_cache.js";
@@ -661,6 +662,7 @@ async function splitTerm(record) {
   }
   await playTrace(data.trace);
   addPieces(session, record.id, data.pieces);
+  await placeNewPieces(session, post);
   await save();
   renderTerms();
   const [active] = await chrome.tabs.query({ active: true, currentWindow: true });

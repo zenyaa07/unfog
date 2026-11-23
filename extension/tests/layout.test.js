@@ -61,3 +61,14 @@ test("branches_extend_from_target_piece", () => {
   assert.ok(Math.abs(dist(pos.get("b1"), piece) - 1.6) < 1e-9);
   assert.ok(Math.abs(dist(pos.get("b2"), piece) - 3.2) < 1e-9);
 });
+
+test("layout_uses_stored_position", () => {
+  const s = sample(1, 2);
+  s.layout = { "p-1-1": [1, 2, 3] };
+  assert.deepEqual(layoutPositions(s).get("p-1-1"), [1, 2, 3]);
+});
+
+test("layout_falls_back_without_layout", () => {
+  const withEmpty = { ...sample(), layout: {} };
+  assert.deepEqual([...layoutPositions(sample()).entries()], [...layoutPositions(withEmpty).entries()]);
+});

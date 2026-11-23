@@ -20,6 +20,7 @@ export function createSession(question, now = Date.now, goals = []) {
     branches: [],
     sources: [],
     events: [],
+    layout: {},
   };
   clocks.set(s, now);
   return s;
@@ -77,6 +78,7 @@ export function toJSON(s) {
 export function fromJSON(obj, now = Date.now) {
   const s = JSON.parse(JSON.stringify(obj));
   s.goals ??= [];
+  s.layout ??= {};
   clocks.set(s, now);
   return s;
 }

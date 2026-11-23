@@ -32,6 +32,11 @@ export function layoutPositions(session) {
     });
   }
 
+  for (const p of session.pieces ?? []) {
+    const stored = session.layout?.[p.id];
+    if (stored) pos.set(p.id, [...stored]);
+  }
+
   const steps = new Map();
   for (const b of session.branches ?? []) {
     const piece = pos.get(b.targetPieceId);
