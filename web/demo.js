@@ -200,6 +200,12 @@ if (result.missing || result.error) {
   if (map) {
     map.glideTo(OVERVIEW.from, OVERVIEW.target, 0);
     map.update(finalSnap);
+    const fogValue = $("fog-value");
+    const tick = () => {
+      fogValue.textContent = map.fogCleared();
+      requestAnimationFrame(tick);
+    };
+    tick();
     const clips = await prepareClips(audio);
     playBtn.addEventListener("click", () => play(session, map, clips));
   }

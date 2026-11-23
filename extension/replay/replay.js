@@ -23,6 +23,8 @@ const progress = document.getElementById("progress");
 const progressBar = document.getElementById("progress-bar");
 const endCard = document.getElementById("end-card");
 const sourceCard = document.getElementById("source-card");
+const fogMeter = document.getElementById("fog-meter");
+const fogValue = document.getElementById("fog-value");
 const handToggle = document.getElementById("hand-toggle");
 const handCam = document.getElementById("hand-cam");
 const handCursor = document.getElementById("hand-cursor");
@@ -164,6 +166,15 @@ function stopVoice() {
   voice = null;
 }
 
+function trackFog(map) {
+  fogMeter.hidden = false;
+  const tick = () => {
+    fogValue.textContent = map.fogCleared();
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+
 async function play(session, map, clips) {
   const snaps = replaySnapshots(session);
   const audioMs = Object.fromEntries([...clips].map(([k, v]) => [k, v.ms]));
@@ -270,6 +281,7 @@ if (error) {
     handToggle.hidden = false;
     handToggle.addEventListener("click", () => (stopHand ? stopHandControl() : startHandControl(map)));
     map.glideTo(OVERVIEW.from, OVERVIEW.target, 0);
+    trackFog(map);
     const clips = await loadAudio(session).catch(() => new Map());
     if (!session.events?.length) {
       statusEl.textContent = "This session has no steps to replay yet.";

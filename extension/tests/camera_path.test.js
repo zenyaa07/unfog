@@ -116,3 +116,27 @@ test("replay_snapshots_carry_layout", () => {
   const s = { ...recorded(), layout: { p1: [1, 2, 3] } };
   assert.ok(replaySnapshots(s).every((snap) => snap.layout.p1.join() === "1,2,3"));
 });
+
+test("green_closer_than_piece", () => {
+  const s = recorded();
+  const positions = layoutPositions(s);
+  const path = buildPath(s, positions);
+  const dist = (k, id) => Math.hypot(...k.from.map((v, i) => v - positions.get(id)[i]));
+  const greenStep = path.find((k) => k.event.payload?.to === "green");
+  const pieceStep = path.find((k) => k.event.payload?.to === "yellow");
+  const flat = (k, id) => Math.hypot(k.from[0] - positions.get(id)[0], k.from[2] - positions.get(id)[2]);
+  assert.ok(flat(greenStep, greenStep.event.payload.pieceId) < flat(pieceStep, pieceStep.event.payload.pieceId));
+  assert.ok(dist(greenStep, greenStep.event.payload.pieceId) < 3);
+});
+
+test("view_distances_match_constraints", () => {
+  const s = recorded();
+  const positions = layoutPositions(s);
+  const path = buildPath(s, positions);
+  const flatDist = (k, id) => Math.hypot(k.from[0] - positions.get(id)[0], k.from[2] - positions.get(id)[2]);
+  assert.ok(Math.abs(flatDist(path[0], "t-1") - 5) < 1e-9);
+  assert.ok(Math.abs(flatDist(path[2], "p1") - 2.8) < 1e-9);
+  assert.ok(Math.abs(flatDist(path[3], "b1") - 4) < 1e-9);
+  const g = path.find((k) => k.event.payload?.to === "green");
+  assert.ok(Math.abs(flatDist(g, "p1") - 1.8) < 1e-9);
+});

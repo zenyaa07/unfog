@@ -5,7 +5,7 @@ export const MIN_STATE_MS = 1200;
 export const AUDIO_CAP_MS = 8000;
 const MIN_MS = { pieces_added: 1200, branch_added: 1000, source_added: 400 };
 const DEFAULT_AUDIO_MS = 6000;
-const VIEW_DIST = { term: 9, piece: 5.5, branch: 6, green: 4.2 };
+const VIEW_DIST = { term: 5, piece: 2.8, branch: 4, green: 1.8 };
 
 const isAudio = (e, audioMs) => {
   const key = e.type === "state_changed" && e.payload?.to === "green" && e.payload.evidence?.audioKey;

@@ -80,6 +80,11 @@ h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .map-wrap { position: relative; height: var(--map-h); overflow: hidden; }
 .map-wrap canvas { width: 100%; height: 100%; display: block; }
 
+.fog-meter {
+  position: absolute; top: var(--gap); right: var(--gap); margin: 0;
+  padding: 6px var(--gap); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums;
+}
+
 .controls { justify-items: stretch; }
 .caption { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; min-height: 2.8em; }
 .bar { height: 2px; background: var(--glass-strong); border-radius: 2px; overflow: hidden; }
