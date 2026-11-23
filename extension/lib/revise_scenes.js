@@ -1,6 +1,7 @@
 import { foggiestId } from "./fog.js";
 import { setState } from "./session.js";
 import { sourceSentenceId } from "./explainer_timeline.js";
+import { partFor } from "./engine_parts.js";
 
 const SCENES = [
   {
@@ -15,9 +16,21 @@ const SCENES = [
   },
 ];
 
+const ENGINE_SCENE = {
+  id: "engine",
+  options: [
+    "Air leaves the nozzle faster and thrust goes up",
+    "Nothing changes after the fan",
+    "The combustion chamber gets cooler",
+  ],
+  sliderLabel: "Push the fan speed",
+};
+
 export function matchScene(pieceLabel, sentence) {
   const text = `${pieceLabel ?? ""} ${sentence ?? ""}`.toLowerCase();
-  return SCENES.find((s) => s.keywords.some((k) => text.includes(k))) ?? null;
+  const found = SCENES.find((s) => s.keywords.some((k) => text.includes(k)));
+  if (found) return found;
+  return partFor(pieceLabel) || partFor(sentence) ? ENGINE_SCENE : null;
 }
 
 export const LIMIT = 4.6;

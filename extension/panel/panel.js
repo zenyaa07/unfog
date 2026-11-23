@@ -9,9 +9,6 @@ import { buildDemoBundle } from "../lib/demo_export.js";
 import { startTutor, nextTutorStep, shouldResendWithTranscript, MAX_FOLLOW_UPS } from "../lib/tutor.js";
 import { nextStep, markerNumbers, I_GET_IT } from "../lib/next_step.js";
 import { playExplainer } from "../lib/explainer3d.js";
-import { isThumbsUp, createMissTolerance } from "../lib/gestures.js";
-import { startHandTracker } from "../lib/hand_tracker.js";
-import { createDwell } from "../lib/dwell.js";
 import { latestMissingPiece, sourceSentenceId } from "../lib/explainer_timeline.js";
 import { matchScene, revisablePiece, showRevisePiece } from "../lib/revise_scenes.js";
 import { mountRevise } from "../lib/revise3d.js";
@@ -41,7 +38,6 @@ const tutorFeedback = document.getElementById("tutor-feedback");
 const explainBtn = document.getElementById("explain");
 const nextStepText = document.getElementById("next-step-text");
 const nextStepBtn = document.getElementById("next-step-btn");
-const gestureCam = document.getElementById("gesture-cam");
 const micBtn = document.getElementById("mic");
 const typeInsteadBtn = document.getElementById("type-instead");
 const typedForm = document.getElementById("typed-form");
@@ -121,42 +117,6 @@ function renderNextStep() {
   const tutorOnThisPiece = tutor?.pieceId === step.pieceId && !tutorCard.hidden;
   nextStepBtn.hidden = (step.kind !== "read" && step.kind !== "explain") || tutorOnThisPiece;
   nextStepBtn.textContent = step.kind === "read" ? "Show me" : I_GET_IT;
-  syncGestureCam(step.kind === "explain" && !tutorOnThisPiece ? step.pieceId : null);
-}
-
-let gesture = null;
-
-function stopGestureCam() {
-  gesture?.stop();
-  gesture = null;
-  gestureCam.hidden = true;
-}
-
-// Camera is on only during the explain step, so the camera light means "thumbs up now".
-function syncGestureCam(pieceId) {
-  if (gesture?.pieceId === pieceId) return;
-  stopGestureCam();
-  if (!pieceId) return;
-  const dwell = createDwell({ holdMs: 600 });
-  const held = createMissTolerance(2);
-  gestureCam.hidden = false;
-  const current = { pieceId };
-  current.stop = startHandTracker(
-    gestureCam,
-    (landmarks) => {
-      if (!dwell.update(held(isThumbsUp(landmarks)) ? "up" : null, performance.now())) return;
-      stopGestureCam();
-      startVoiceCheck(pieceId);
-    },
-    (err) => {
-      if (gesture === current) gestureCam.hidden = true;
-      if (err?.name === "NotAllowedError" && !permissionTabOpened) {
-        permissionTabOpened = true;
-        chrome.tabs.create({ url: chrome.runtime.getURL("permission/permission.html") });
-      }
-    },
-  );
-  gesture = current;
 }
 
 nextStepBtn.addEventListener("click", () => {
@@ -517,14 +477,21 @@ function offerExplain(piece) {
   };
 }
 
-function startPush(piece, scene) {
+function mountStage(piece, scene) {
   reviseStage.hidden = false;
   try {
     reviseScene = mountRevise(reviseStage, scene, { onPushed: () => offerExplain(piece) });
+    return true;
   } catch {
     reviseStage.hidden = true;
     offerExplain(piece);
+    return false;
   }
+}
+
+function setSliderHidden(hidden) {
+  const slider = reviseStage.querySelector(".revise-slider");
+  if (slider) slider.hidden = hidden;
 }
 
 async function revise(target) {
@@ -541,7 +508,10 @@ async function revise(target) {
   }
   reviseBox.hidden = false;
   reviseSentence.textContent = `"${source.text}"`;
+  const upfront = scene.id === "engine";
+  if (upfront && mountStage(piece, scene)) setSliderHidden(true);
   revisePredict.hidden = false;
+  let predicted = false;
   reviseOptions.replaceChildren(
     ...scene.options.map((text) => {
       const b = document.createElement("button");
@@ -549,10 +519,12 @@ async function revise(target) {
       b.className = "btn";
       b.textContent = text;
       b.addEventListener("click", () => {
-        if (reviseScene) return;
+        if (predicted) return;
+        predicted = true;
         b.setAttribute("aria-pressed", "true");
         reviseOptions.querySelectorAll("button").forEach((x) => (x.disabled = true));
-        startPush(piece, scene);
+        if (upfront) setSliderHidden(false);
+        else mountStage(piece, scene);
       });
       return b;
     }),
@@ -596,7 +568,6 @@ endBtn.addEventListener("click", async () => {
   }
   tutorCard.hidden = true;
   tutor = null;
-  stopGestureCam();
   await chrome.storage.local.set({ lastSession: toJSON(session) });
   await chrome.storage.local.remove("session");
   showAfter();
@@ -619,7 +590,6 @@ downloadDemoBtn.addEventListener("click", async () => {
 });
 
 newSessionBtn.addEventListener("click", () => {
-  stopGestureCam();
   session = null;
   ended = false;
   questionInput.value = "";

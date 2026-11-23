@@ -56,3 +56,20 @@ test("red_foggiest_turns_yellow_when_shown", async () => {
   assert.equal(s.pieces[0].state, "yellow");
   assert.equal(s.pieces[0].evidence.at(-1).sourceId, "s1");
 });
+
+test("match_engine_part_label", () => {
+  assert.equal(matchScene("Combustion chamber", "")?.id, "engine");
+  assert.equal(matchScene("Fan", "")?.id, "engine");
+});
+
+test("match_engine_sentence", () => {
+  const s = "The engine has a diffuser, fan, compressor, combustion chamber, turbine, bypass duct, and nozzle.";
+  assert.equal(matchScene("Bypass ratio", s)?.id, "engine");
+});
+
+test("engine_scene_has_three_options", () => {
+  const scene = matchScene("Nozzle", "");
+  assert.equal(scene.options.length, 3);
+  assert.equal(scene.sliderLabel, "Push the fan speed");
+  assert.equal(scene.options[0], "Air leaves the nozzle faster and thrust goes up");
+});
