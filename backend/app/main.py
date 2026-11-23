@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.routes.directions import router as directions_router
 from app.routes.explainer import router as explainer_router
 from app.routes.goals import router as goals_router
+from app.routes.layout import router as layout_router
 from app.routes.resolve import router as resolve_router
 from app.routes.split import router as split_router
 from app.routes.til import router as til_router
@@ -34,6 +35,7 @@ app.include_router(tutor_router)
 app.include_router(explainer_router)
 app.include_router(til_router)
 app.include_router(goals_router)
+app.include_router(layout_router)
 
 
 @app.get("/health")
