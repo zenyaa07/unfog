@@ -146,6 +146,7 @@ async function play(session, map, clips) {
     bar.style.transition = `transform ${TOTAL_MS}ms linear`;
     bar.style.transform = "scaleX(1)";
   });
+  map.update(snaps[0]);
   $("fog-meter").hidden = false;
   pausedMs = 0;
   playStart = performance.now();
@@ -175,7 +176,7 @@ async function play(session, map, clips) {
 
 const result = await loadDemoBundle();
 if (result.missing || result.error) {
-  questionEl.textContent = "Unfog demo";
+  questionEl.textContent = "Unfog";
   empty.hidden = false;
   if (result.error) {
     empty.querySelector("h2").textContent = "This session can't be shown";

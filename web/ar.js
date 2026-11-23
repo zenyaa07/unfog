@@ -26,6 +26,7 @@ const $ = (id) => document.getElementById(id);
 const statusEl = $("status");
 const enterBtn = $("enter");
 const overlay = $("overlay");
+const caption = $("caption");
 
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
 renderer.setPixelRatio(devicePixelRatio);
@@ -234,6 +235,7 @@ function onSelect() {
     anchor.position.setFromMatrixPosition(reticle.matrix);
     anchor.visible = true;
     reticle.visible = false;
+    caption.textContent = "Tap a part to bring it back.";
     return;
   }
   if (busy) return;
@@ -277,6 +279,7 @@ async function enterAr() {
     hitTestSource = null;
     anchor.visible = false;
     reticle.visible = false;
+    caption.textContent = "Tap the desk to place the engine.";
     last = 0;
     renderer.setAnimationLoop(null);
   });
