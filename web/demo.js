@@ -146,6 +146,7 @@ async function play(session, map, clips) {
     bar.style.transition = `transform ${TOTAL_MS}ms linear`;
     bar.style.transform = "scaleX(1)";
   });
+  $("fog-meter").hidden = false;
   pausedMs = 0;
   playStart = performance.now();
   playing = true;

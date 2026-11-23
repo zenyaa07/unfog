@@ -167,7 +167,6 @@ function stopVoice() {
 }
 
 function trackFog(map) {
-  fogMeter.hidden = false;
   const tick = () => {
     fogValue.textContent = map.fogCleared();
     requestAnimationFrame(tick);
@@ -186,6 +185,7 @@ async function play(session, map, clips) {
 
   playStart = performance.now();
   playing = true;
+  fogMeter.hidden = false;
   for (const [i, k] of path.entries()) {
     await waitUntil(k.t);
     stopVoice();

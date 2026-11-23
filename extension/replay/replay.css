@@ -158,6 +158,6 @@ h2 { margin: 0; font-size: 24px; font-weight: 600; }
 .hand-cursor.pointing { opacity: 1; }
 
 .fog-meter {
-  position: fixed; top: var(--gap); right: var(--gap); margin: 0;
+  position: fixed; top: calc(var(--gap) + var(--cam-size) + var(--gap-sm)); right: var(--gap); margin: 0;
   padding: 6px var(--gap); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums;
 }
