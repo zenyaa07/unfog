@@ -13,7 +13,7 @@ import { isThumbsUp, createMissTolerance } from "../lib/gestures.js";
 import { startHandTracker } from "../lib/hand_tracker.js";
 import { createDwell } from "../lib/dwell.js";
 import { latestMissingPiece, sourceSentenceId } from "../lib/explainer_timeline.js";
-import { matchScene, revisablePiece } from "../lib/revise_scenes.js";
+import { matchScene, revisablePiece, showRevisePiece } from "../lib/revise_scenes.js";
 import { mountRevise } from "../lib/revise3d.js";
 
 const screens = {
@@ -493,8 +493,10 @@ async function watchExplainer(piece) {
 }
 
 let reviseScene = null;
+let reviseBtn = null;
 
 function resetRevise() {
+  if (reviseBtn) reviseBtn.disabled = false;
   reviseScene?.dispose();
   reviseScene = null;
   reviseBox.hidden = true;
@@ -506,7 +508,13 @@ function resetRevise() {
 function offerExplain(piece) {
   reviseBox.hidden = false;
   reviseExplain.hidden = false;
-  reviseExplain.onclick = () => startVoiceCheck(piece.id);
+  reviseExplain.onclick = () => {
+    resetRevise();
+    ended = false;
+    show("map");
+    renderTerms();
+    startVoiceCheck(piece.id);
+  };
 }
 
 function startPush(piece, scene) {
@@ -519,11 +527,15 @@ function startPush(piece, scene) {
   }
 }
 
-async function revise({ piece, source }) {
+async function revise(target) {
+  const { piece, source } = target;
   resetRevise();
+  reviseBtn.disabled = true;
+  showRevisePiece(session, target);
   const scene = matchScene(piece.label, source.text);
   if (!scene) {
     await watchExplainer(piece);
+    reviseBtn.disabled = true;
     offerExplain(piece);
     return;
   }
@@ -548,6 +560,7 @@ async function revise({ piece, source }) {
 }
 
 function showExplainers() {
+  reviseBtn = null;
   resetRevise();
   const target = revisablePiece(session);
   const li = document.createElement("li");
@@ -556,6 +569,7 @@ function showExplainers() {
   btn.className = "btn";
   btn.textContent = "Revise the foggiest piece";
   btn.disabled = !target;
+  reviseBtn = target ? btn : null;
   if (target) btn.addEventListener("click", () => revise(target));
   li.append(btn);
   explainerList.replaceChildren(li);

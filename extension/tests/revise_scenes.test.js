@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { matchScene, ballPath, revisablePiece } from "../lib/revise_scenes.js";
+import { matchScene, ballPath, revisablePiece, showRevisePiece } from "../lib/revise_scenes.js";
 
 test("match_learning_rate", () => {
   assert.equal(matchScene("Learning rate", "")?.id, "learning-rate");
@@ -30,9 +30,29 @@ test("no_source_disables_revise", () => {
   assert.equal(revisablePiece({ pieces: [], sources: [] }), null);
 });
 
-test("revisable_piece_with_source", () => {
-  const pieces = [{ id: "p1", termId: "t1", label: "x", state: "red", evidence: [{ sourceId: "s1" }] }];
-  const r = revisablePiece({ pieces, sources: [{ id: "s1", text: "Step size matters." }] });
-  assert.equal(r.piece.id, "p1");
+const P = (id, state, evidence = []) => ({ id, termId: "t1", label: id, state, evidence });
+const SRC = [{ id: "s1", text: "Step size matters." }, { id: "s2", text: "Other." }];
+
+test("revisable_prefers_sourced_red_foggiest", () => {
+  const r = revisablePiece({ pieces: [P("r", "red", [{ sourceId: "s1" }]), P("y", "yellow", [{ sourceId: "s2" }])], sources: SRC });
+  assert.equal(r.piece.id, "r");
   assert.equal(r.source.text, "Step size matters.");
+});
+
+test("revisable_falls_back_to_sourced_yellow", () => {
+  const r = revisablePiece({ pieces: [P("r", "red"), P("y0", "yellow"), P("y", "yellow", [{ sourceId: "s2" }])], sources: SRC });
+  assert.equal(r.piece.id, "y");
+  assert.equal(r.source.id, "s2");
+});
+
+test("red_foggiest_turns_yellow_when_shown", async () => {
+  const { createSession, addPieces } = await import("../lib/session.js");
+  const s = createSession("q");
+  addPieces(s, "t1", [{ id: "r", label: "Learning rate" }]);
+  s.pieces[0].evidence.push({ sourceId: "s1" });
+  s.sources.push(SRC[0]);
+  const target = revisablePiece(s);
+  showRevisePiece(s, target);
+  assert.equal(s.pieces[0].state, "yellow");
+  assert.equal(s.pieces[0].evidence.at(-1).sourceId, "s1");
 });
