@@ -33,8 +33,9 @@ export function layoutPositions(session) {
   }
 
   for (const p of session.pieces ?? []) {
-    const stored = session.layout?.[p.id];
-    if (stored) pos.set(p.id, [...stored]);
+    const offset = session.layout?.[p.id];
+    const anchor = pos.get(p.termId);
+    if (offset && anchor) pos.set(p.id, anchor.map((v, i) => v + offset[i]));
   }
 
   const steps = new Map();

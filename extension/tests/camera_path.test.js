@@ -111,3 +111,8 @@ test("path_audio_step_without_loaded_clip_uses_short_duration", () => {
   assert.notEqual(noClip[i].dur, 3000);
   assert.equal(noClip.at(-1).t + noClip.at(-1).dur, TOTAL_MS);
 });
+
+test("replay_snapshots_carry_layout", () => {
+  const s = { ...recorded(), layout: { p1: [1, 2, 3] } };
+  assert.ok(replaySnapshots(s).every((snap) => snap.layout.p1.join() === "1,2,3"));
+});

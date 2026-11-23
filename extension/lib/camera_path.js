@@ -94,6 +94,7 @@ export function replaySnapshots(session) {
     else if (e.type === "state_changed") setState(s, p.pieceId, p.to, p.evidence);
     const snap = toJSON(s);
     snap.id = session.id;
+    snap.layout = session.layout ?? {};
     return snap;
   });
 }

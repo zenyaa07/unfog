@@ -65,7 +65,8 @@ test("branches_extend_from_target_piece", () => {
 test("layout_uses_stored_position", () => {
   const s = sample(1, 2);
   s.layout = { "p-1-1": [1, 2, 3] };
-  assert.deepEqual(layoutPositions(s).get("p-1-1"), [1, 2, 3]);
+  const pos = layoutPositions(s);
+  assert.deepEqual(pos.get("p-1-1"), pos.get("t-1").map((v, i) => v + [1, 2, 3][i]));
 });
 
 test("layout_falls_back_without_layout", () => {
