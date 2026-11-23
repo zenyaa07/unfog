@@ -36,4 +36,5 @@ test("part_for_whole_words_only", async () => {
   const { partFor } = await import("../lib/engine_parts.js");
   assert.equal(partFor("infant"), null);
   assert.equal(partFor("The Fan spins"), "fan");
+  assert.equal(partFor("Turbines"), "turbine");
 });
