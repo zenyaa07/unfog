@@ -960,7 +960,6 @@ questionInput.addEventListener("keydown", (e) => {
 });
 
 const analyseEl = document.getElementById("analyse");
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Visual only: the real split happens later; this keyword guess just picks which branch lights up.
 async function playAnalyse(brief) {
