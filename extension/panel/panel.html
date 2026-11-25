@@ -14,6 +14,12 @@
       <textarea id="question" rows="6" maxlength="2000" autocomplete="off" placeholder="e.g. Explain how a turbofan engine produces thrust. Name its main parts and what each does."></textarea>
       <p id="start-error" class="tutor-feedback" role="alert" hidden>Could not read the brief. Check the connection and try again.</p>
       <button id="start" class="btn" type="button">Start</button>
+      <ol id="analyse" class="analyse" aria-live="polite" hidden>
+        <li>Reading brief</li>
+        <li>Object or idea?</li>
+        <li data-kind="machine">Machine · 3D model</li>
+        <li data-kind="idea">Idea · concept graph</li>
+      </ol>
     </section>
   </main>
 

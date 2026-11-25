@@ -959,17 +959,33 @@ questionInput.addEventListener("keydown", (e) => {
   }
 });
 
+const analyseEl = document.getElementById("analyse");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Visual only: the real split happens later; this keyword guess just picks which branch lights up.
+async function playAnalyse(brief) {
+  const steps = [...analyseEl.children];
+  const kind = /engine|machine|motor|pump|turbine|gear|device|circuit/i.test(brief) ? "machine" : "idea";
+  steps.forEach((li) => li.className = "");
+  analyseEl.hidden = false;
+  for (const li of steps.slice(0, 2)) { li.classList.add("on"); await wait(450); }
+  for (const li of steps.slice(2)) li.classList.add(li.dataset.kind === kind ? "pick" : "skip");
+  await wait(400);
+}
+
 startBtn.addEventListener("click", async () => {
   const brief = questionInput.value.trim();
   startBtn.disabled = true;
   startError.hidden = true;
   let goals = [];
+  const analysing = playAnalyse(brief);
   try {
-    const data = await post("/goals", { brief });
+    const [data] = await Promise.all([post("/goals", { brief }), analysing]);
     goals = data.goals;
     console.debug("[unfog]", "goals provider", data.provider);
   } catch (err) {
     console.debug("[unfog]", "goals failed", err);
+    analyseEl.hidden = true;
     startError.hidden = false;
     startBtn.disabled = false;
     return;
