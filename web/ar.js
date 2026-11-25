@@ -5,7 +5,7 @@ import { backdrop, gridFloor, shadow } from "./lib/engine_view.js";
 import { lastClearedAt, returnedFog, nowFor, recallSteps } from "./lib/fog_return.js";
 import { loadSampleBundle } from "./sample_session.js";
 import { startHandTracker } from "./lib/hand_tracker.js";
-import { classifyHand, actionFor, createGestureFilter, handSize, pinchZoom, approach } from "./lib/gestures.js?v=35";
+import { classifyHand, actionFor, createGestureFilter, handSize, pinchZoom, approach } from "./lib/gestures.js?v=38";
 import { smooth, camToOverlay, nearestNode } from "./lib/hand_math.js";
 import { createDwell } from "./lib/dwell.js";
 

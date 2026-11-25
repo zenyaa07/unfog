@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unfog recap: Bitcoin</title>
+  <meta name="description" content="Your Unfog session on the Bitcoin whitepaper as a concept graph.">
+  <link rel="stylesheet" href="ar.css?v=7">
+</head>
+<body>
+  <main class="start">
+    <p class="eyebrow">Unfog</p>
+    <h1>How does Bitcoin stop double-spending?</h1>
+    <button id="enter" class="btn" type="button">Open the graph</button>
+  </main>
+  <div id="overlay" hidden>
+    <video id="hand-cam" muted playsinline hidden></video>
+    <ul id="hint" class="hint" hidden>
+      <li>One finger: first idea</li>
+      <li>Peace sign (hold): next idea</li>
+      <li>Open hand: spread out</li>
+      <li>Fist: gather</li>
+    </ul>
+    <p id="fps" class="fps" hidden></p>
+  </div>
+  <script type="module" src="graph.js?v=2"></script>
+</body>
+</html>

@@ -49,7 +49,7 @@ export function classifyHand(lm) {
   return null;
 }
 
-const ACTIONS = { point: "select", two: "next", thumb: "next", pinch: "zoom", palm: "explode", fist: "combine" };
+const ACTIONS = { point: "select", two: "next", pinch: "zoom", palm: "explode", fist: "combine" };
 export const actionFor = (gesture) => ACTIONS[gesture] ?? null;
 
 // Hysteresis: a pose must repeat to take over, and brief dropouts keep the old one, so explode and combine cannot flicker.
