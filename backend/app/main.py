@@ -9,6 +9,7 @@ from app.routes.explainer import router as explainer_router
 from app.routes.goals import router as goals_router
 from app.routes.layout import router as layout_router
 from app.routes.resolve import router as resolve_router
+from app.routes.sense import router as sense_router
 from app.routes.split import router as split_router
 from app.routes.til import router as til_router
 from app.routes.tutor import router as tutor_router
@@ -29,6 +30,7 @@ app.add_middleware(
 )
 
 app.include_router(split_router)
+app.include_router(sense_router)
 app.include_router(resolve_router)
 app.include_router(directions_router)
 app.include_router(tutor_router)
