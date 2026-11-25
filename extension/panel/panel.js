@@ -724,6 +724,7 @@ async function revise(target) {
   reviseSteps.hidden = false;
   setReviseFlags({});
   if (upfront && mountStage(piece, scene)) setSliderHidden(true);
+  revisePredict.querySelector("p").textContent = `What happens if you: ${scene.sliderLabel.toLowerCase()}?`;
   revisePredict.hidden = false;
   let predicted = false;
   reviseOptions.replaceChildren(
