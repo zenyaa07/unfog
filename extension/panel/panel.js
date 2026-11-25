@@ -1,17 +1,20 @@
 import { placeNewPieces } from "../lib/place.js";
-import { createSession, addPieces, addSource, addBranch, setState, reddest, toJSON, fromJSON } from "../lib/session.js";
+import { createSession, addPieces, addSource, addBranch, setState, explainLinks, reddest, toJSON, fromJSON } from "../lib/session.js";
 import { post } from "../lib/api.js";
 import { createCache, chromeStore, nextMode } from "../lib/ai_cache.js";
 import { createMap } from "../lib/map3d.js";
+import { createEngineView } from "../lib/engine_view.js";
+import { viewFor, partFor, linkParts, linksFromGrade, stillToConnect } from "../lib/engine_parts.js";
 import { record, micStatus, blobToBase64 } from "../lib/recorder.js";
 import { saveAudio, getAudio, saveBlob } from "../lib/audiostore.js";
-import { buildDemoBundle } from "../lib/demo_export.js";
-import { startTutor, nextTutorStep, shouldResendWithTranscript, MAX_FOLLOW_UPS } from "../lib/tutor.js";
+import { buildSampleBundle } from "../lib/sample_export.js";
+import { startTutor, nextTutorStep, shouldResendWithTranscript, relatedSources, feedbackTags, segmentTranscript, linksToCredit, MAX_FOLLOW_UPS } from "../lib/tutor.js";
 import { nextStep, markerNumbers, I_GET_IT } from "../lib/next_step.js";
 import { playExplainer } from "../lib/explainer3d.js";
 import { latestMissingPiece, sourceSentenceId } from "../lib/explainer_timeline.js";
-import { matchScene, revisablePiece, showRevisePiece } from "../lib/revise_scenes.js";
+import { matchScene, revisablePiece, showRevisePiece, checkPrediction, reviseStep, failureFor, REVISE_STEPS } from "../lib/revise_scenes.js";
 import { mountRevise } from "../lib/revise3d.js";
+import { recordingShortcutFor, dayWeekFade } from "../lib/recording_shortcuts.js";
 
 const screens = {
   start: document.getElementById("screen-start"),
@@ -20,7 +23,7 @@ const screens = {
 };
 const newSessionBtn = document.getElementById("new-session");
 const openReplayBtn = document.getElementById("open-replay");
-const downloadDemoBtn = document.getElementById("download-demo");
+const downloadSampleBtn = document.getElementById("download-sample");
 const questionInput = document.getElementById("question");
 const startBtn = document.getElementById("start");
 const titleEl = document.getElementById("question-title");
@@ -29,12 +32,25 @@ const startError = document.getElementById("start-error");
 const termsEl = document.getElementById("terms");
 const traceEl = document.getElementById("trace");
 const retryBtn = document.getElementById("retry");
-const canvas = document.getElementById("map");
+let canvas = document.getElementById("map");
+const engineStill = document.getElementById("engine-still");
+const toConnect = document.getElementById("to-connect");
+const toConnectList = document.getElementById("to-connect-list");
+const weekBox = document.getElementById("week");
+const weekPlayBtn = document.getElementById("week-play");
+const weekRun = document.getElementById("week-run");
+const weekRange = document.getElementById("week-range");
+const weekDayEl = document.getElementById("week-day");
+const weekNote = document.getElementById("week-note");
+const weekBackBtn = document.getElementById("week-back");
 const termsCard = document.getElementById("terms-card");
 const directionsEl = document.getElementById("directions");
 const tutorCard = document.getElementById("tutor");
 const tutorQuestion = document.getElementById("tutor-question");
 const tutorFeedback = document.getElementById("tutor-feedback");
+const tutorHeard = document.getElementById("tutor-heard");
+const tutorTranscript = document.getElementById("tutor-transcript");
+const tutorSource = document.getElementById("tutor-source");
 const explainBtn = document.getElementById("explain");
 const nextStepText = document.getElementById("next-step-text");
 const nextStepBtn = document.getElementById("next-step-btn");
@@ -52,6 +68,7 @@ const revisePredict = document.getElementById("revise-predict");
 const reviseOptions = document.getElementById("revise-options");
 const reviseStage = document.getElementById("revise-stage");
 const reviseExplain = document.getElementById("revise-explain");
+const reviseSteps = document.getElementById("revise-steps");
 const typedSendBtn = typedForm.querySelector("button[type=submit]");
 
 const TRACE_STEP_MS = 350;
@@ -60,6 +77,7 @@ const FAIL_TEXT = "Couldn't reach Unfog. Try again.";
 let session = null;
 let ended = false;
 let map = null;
+let mapKind = null;
 
 function show(name) {
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
@@ -71,18 +89,64 @@ function save() {
 }
 
 function ensureMap() {
-  if (map || canvas.hidden) return;
+  const kind = session ? viewFor(session) : "map";
+  if (kind === mapKind) return;
+  if (map) {
+    map.dispose();
+    map = null;
+    renderWeek(null);
+    // a canvas keeps its first WebGL context, so the new view needs a fresh one
+    const fresh = canvas.cloneNode(false);
+    canvas.replaceWith(fresh);
+    canvas = fresh;
+  }
+  mapKind = kind;
+  engineStill.hidden = true;
   try {
-    map = createMap(canvas, { compact: true, onSelect: selectPiece });
+    map = kind === "engine" ? createEngineView(canvas, { onSelect: selectPiece, onWeek: renderWeek }) : createMap(canvas, { compact: true, onSelect: selectPiece });
+    canvas.hidden = false;
     termsCard.hidden = true;
   } catch {
     canvas.hidden = true;
+    engineStill.hidden = kind !== "engine";
     termsCard.hidden = false;
   }
 }
 
+function renderWeek(state) {
+  weekRun.hidden = !state;
+  weekPlayBtn.hidden = !!state;
+  if (!state) return;
+  weekDayEl.textContent = Math.round(state.day);
+  weekRange.value = state.day;
+  weekNote.hidden = state.playing || state.day < 7;
+}
+
+weekPlayBtn.addEventListener("click", () => map?.week?.play());
+weekRange.addEventListener("input", () => map?.week?.scrub(Number(weekRange.value)));
+weekBackBtn.addEventListener("click", () => map?.week?.reset());
+
+function renderToConnect() {
+  const items = session && mapKind === "engine" ? stillToConnect(session) : [];
+  toConnect.hidden = !items.length;
+  toConnectList.replaceChildren(...items.map((item) => {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = item.label;
+    btn.disabled = !item.pieceId;
+    btn.title = item.pieceId ? "Answer the connecting question" : "Open one of these parts first";
+    btn.addEventListener("click", () => openLinkTutor(item));
+    li.append(btn);
+    return li;
+  }));
+}
+
 function renderTerms() {
+  ensureMap();
   map?.update(session);
+  renderToConnect();
+  weekBox.hidden = !(map?.week && session.pieces.some((p) => p.state === "green"));
   termsEl.replaceChildren(
     ...session.terms.map((record) => {
       const li = document.createElement("li");
@@ -241,6 +305,37 @@ function setFeedback(text, ok = false) {
   tutorFeedback.classList.toggle("ok", ok);
 }
 
+function setTaggedFeedback(items) {
+  tutorFeedback.replaceChildren(
+    ...items.map(({ tag, text }) => {
+      const row = document.createElement("span");
+      row.className = "tutor-note";
+      const pill = document.createElement("span");
+      pill.className = `tutor-tag ${tag === "Misconception" ? "tag-wrong" : "tag-missing"}`;
+      pill.textContent = tag;
+      row.append(pill, text);
+      return row;
+    }),
+  );
+  tutorFeedback.hidden = !items.length;
+  tutorFeedback.classList.remove("ok");
+}
+
+function showTranscript(text, highlights = [], source = "") {
+  tutorHeard.hidden = !text;
+  tutorTranscript.replaceChildren(
+    ...segmentTranscript(text, highlights).map(({ text: part, kind }) => {
+      if (!kind) return document.createTextNode(part);
+      const mark = document.createElement("span");
+      mark.className = `hl-${kind}`;
+      mark.textContent = part;
+      return mark;
+    }),
+  );
+  tutorSource.hidden = !source;
+  tutorSource.textContent = source ? `The source says: ${source}` : "";
+}
+
 function showAnswerControls(on) {
   micBtn.hidden = !on;
   typeInsteadBtn.hidden = !on;
@@ -251,13 +346,51 @@ function openTutor(pieceId) {
   const piece = session?.pieces.find((p) => p.id === pieceId);
   if (piece?.state !== "yellow" || tutor?.recorder) return;
   if (tutor?.pieceId === pieceId && !tutorCard.hidden) return;
-  tutor = { pieceId, step: startTutor(), answers: [], followUp: "" };
+  const related = relatedSources(session, piece);
+  tutor = { pieceId, step: startTutor(), answers: [], followUp: "", related, question: piece.question || "" };
   tutorCard.hidden = false;
+  showTranscript("");
   tutorQuestion.textContent = piece.question || `Explain "${piece.label}" in your own words.`;
+  if (related.length) askConnectingQuestion(piece, related);
   setFeedback("");
   explainBtn.hidden = false;
   showAnswerControls(false);
   renderNextStep();
+}
+
+function openLinkTutor({ key, pieceId }) {
+  const piece = session?.pieces.find((p) => p.id === pieceId);
+  if (!piece || tutor?.recorder) return;
+  const other = linkParts(key).find((p) => p !== partFor(piece.label));
+  const related = relatedSources(session, piece).filter((r) => partFor(r.label) === other);
+  const question = `How does the ${partFor(piece.label)} connect to the ${other}?`;
+  tutor = { pieceId, step: startTutor(), answers: [], followUp: "", related, question, link: key };
+  tutorCard.hidden = false;
+  showTranscript("");
+  tutorQuestion.textContent = question;
+  if (related.length) askConnectingQuestion(piece, related);
+  setFeedback("");
+  explainBtn.hidden = false;
+  showAnswerControls(false);
+  renderNextStep();
+}
+
+async function askConnectingQuestion(piece, related) {
+  const source = session.sources.find((x) => x.id === piece.evidence.findLast((e) => e.sourceId)?.sourceId);
+  if (!source) return;
+  const current = tutor;
+  try {
+    const data = await post("/tutor/question", {
+      pieceLabel: piece.label,
+      sourceSentence: source.text.slice(0, 600),
+      related,
+    });
+    // Skip if the student moved on or already answered, so the question never changes under them.
+    if (tutor !== current || current.answers.length || !data?.question) return;
+    if (current.link && !linksFromGrade({ verdict: "understood", question: data.question }).includes(current.link)) return;
+    current.question = data.question.slice(0, 300);
+    tutorQuestion.textContent = current.question;
+  } catch {}
 }
 
 function beginVoiceCheck() {
@@ -298,7 +431,7 @@ async function startRecording() {
   if (grading) return;
   let rec;
   try {
-    rec = await record({ onAutoStop: () => stopRecording() });
+    rec = await record({ onAutoStop: () => stopRecording(), onInterim: (text) => showTranscript(text) });
   } catch (err) {
     if (err?.name === "NotAllowedError" && (await micStatus()) !== "denied") {
       if (permissionTabOpened) {
@@ -356,13 +489,15 @@ typedForm.addEventListener("submit", async (e) => {
 
 async function grade(input, spoken, blob) {
   const piece = tutorPiece();
-  const source = piece && session.sources.find((x) => x.id === piece.evidence.at(-1)?.sourceId);
+  const source = piece && session.sources.find((x) => x.id === piece.evidence.findLast((e) => e.sourceId)?.sourceId);
   if (!source) return;
   const base = {
     pieceLabel: piece.label,
     sourceSentence: source.text,
     previousAnswers: tutor.answers.slice(-2),
     followUpQuestion: tutor.followUp,
+    related: tutor.related,
+    question: tutor.question.slice(0, 300),
   };
   setFeedback("Checking your explanation against the source");
   let data;
@@ -377,26 +512,31 @@ async function grade(input, spoken, blob) {
   }
   if (tutorPiece() !== piece) return;
   const answer = (data.transcript || spoken || "").trim().slice(0, 2000);
+  showTranscript(answer, data.highlights, source.text);
   if (answer) tutor.answers.push(answer);
   tutor.step = nextTutorStep(tutor.step, data.verdict);
   if (tutor.step.action === "green") {
     const audioKey = blob ? `audio-${piece.id}-${Date.now()}` : undefined;
     if (blob) await saveAudio(audioKey, blob).catch(() => {});
-    setState(session, piece.id, "green", {
+    const wasGreen = piece.state === "green";
+    if (!wasGreen) setState(session, piece.id, "green", {
       verdict: "understood",
       audioKey,
       transcript: data.transcript,
       followUpsUsed: MAX_FOLLOW_UPS - tutor.step.followUpsLeft,
     });
+    const before = session.links.length;
+    explainLinks(session, linksToCredit({ verdict: data.verdict, question: tutor.question, followUp: tutor.followUp, link: tutor.link }), { pieceId: piece.id, question: tutor.question, audioKey });
+    const linked = session.links.length > before;
     await save();
     renderTerms();
     showAnswerControls(false);
-    setFeedback("You explained it. This piece is green.", true);
+    setFeedback(linked ? "You explained how these parts connect." : "You explained it. This piece is green.", true);
     tutor = null;
     renderNextStep();
     return;
   }
-  if (data.missingPiece && data.provider !== "rules") {
+  if (data.missingPiece && data.provider !== "rules" && piece.state !== "green") {
     piece.evidence.at(-1).missingPiece = data.missingPiece;
     await save();
   }
@@ -404,7 +544,7 @@ async function grade(input, spoken, blob) {
     if (data.provider === "rules") {
       console.debug("[unfog]", "tutor fallback: couldn't check this against the source yet");
       setFeedback("");
-    } else setFeedback(data.missingPiece ? `Missing: ${data.missingPiece}` : "");
+    } else setTaggedFeedback(feedbackTags(data));
     tutor.followUp = (data.followUp || "").slice(0, 300);
     tutorQuestion.textContent = data.followUp;
     speak(data.followUp);
@@ -412,7 +552,12 @@ async function grade(input, spoken, blob) {
   }
   showAnswerControls(false);
   if (data.provider === "rules") console.debug("[unfog]", "tutor fallback: rules provider");
+  const tags = feedbackTags(data);
   setFeedback("Come back to this one");
+  if (tags.length) {
+    setTaggedFeedback(tags);
+    tutorFeedback.prepend("Come back to this one. ");
+  }
   tutor = null;
   renderNextStep();
 }
@@ -454,6 +599,31 @@ async function watchExplainer(piece) {
 
 let reviseScene = null;
 let reviseBtn = null;
+let reviseFlags = {};
+
+reviseSteps.replaceChildren(
+  ...REVISE_STEPS.flatMap((name, i) => {
+    const box = document.createElement("li");
+    box.className = "revise-step";
+    box.textContent = name;
+    if (i === 0) return [box];
+    const arrow = document.createElement("li");
+    arrow.className = "revise-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "→";
+    return [arrow, box];
+  }),
+);
+
+function setReviseFlags(patch) {
+  reviseFlags = { ...reviseFlags, ...patch };
+  const current = reviseStep(reviseFlags);
+  reviseSteps.querySelectorAll(".revise-step").forEach((box, i) => {
+    box.classList.toggle("is-current", i === current);
+    if (i === current) box.setAttribute("aria-current", "step");
+    else box.removeAttribute("aria-current");
+  });
+}
 
 function resetRevise() {
   if (reviseBtn) reviseBtn.disabled = false;
@@ -463,10 +633,36 @@ function resetRevise() {
   revisePredict.hidden = true;
   reviseStage.hidden = true;
   reviseExplain.hidden = true;
+  reviseWhy.hidden = true;
+  reviseFailure.hidden = true;
+  reviseSteps.hidden = true;
 }
 
-function offerExplain(piece) {
+const reviseWhy = document.createElement("p");
+reviseWhy.className = "revise-why";
+reviseWhy.hidden = true;
+reviseExplain.before(reviseWhy);
+
+const reviseFailure = document.getElementById("revise-failure");
+const reviseFailureKind = document.getElementById("revise-failure-kind");
+const reviseRetry = document.getElementById("revise-retry");
+reviseRetry.addEventListener("click", () => {
+  reviseScene?.retry?.();
+});
+
+let reviseChoice = null;
+
+function offerExplain(piece, scene) {
   reviseBox.hidden = false;
+  setReviseFlags({ pushed: true, paused: true });
+  const failure = scene && failureFor(scene);
+  reviseFailure.hidden = !failure;
+  if (failure) reviseFailureKind.textContent = failure.label;
+  if (scene?.why) {
+    const verdict = checkPrediction(scene, reviseChoice) ? "You predicted it. " : "Not quite. ";
+    reviseWhy.textContent = verdict + scene.why;
+    reviseWhy.hidden = false;
+  }
   reviseExplain.hidden = false;
   reviseExplain.onclick = () => {
     resetRevise();
@@ -480,7 +676,17 @@ function offerExplain(piece) {
 function mountStage(piece, scene) {
   reviseStage.hidden = false;
   try {
-    reviseScene = mountRevise(reviseStage, scene, { onPushed: () => offerExplain(piece) });
+    reviseScene = mountRevise(reviseStage, scene, {
+      onMove: () => setReviseFlags({ moved: true }),
+      onFailing: () => setReviseFlags({ pushed: true }),
+      onRetry: () => {
+        reviseFailure.hidden = true;
+        reviseWhy.hidden = true;
+        reviseExplain.hidden = true;
+        setReviseFlags({ pushed: false, paused: false });
+      },
+      onPushed: () => offerExplain(piece, scene),
+    });
     return true;
   } catch {
     reviseStage.hidden = true;
@@ -492,6 +698,10 @@ function mountStage(piece, scene) {
 function setSliderHidden(hidden) {
   const slider = reviseStage.querySelector(".revise-slider");
   if (slider) slider.hidden = hidden;
+  const readout = reviseStage.querySelector(".revise-readout");
+  if (readout) readout.hidden = hidden || !readout.textContent;
+  const note = reviseStage.querySelector(".revise-note");
+  if (note) note.hidden = hidden || !note.textContent;
 }
 
 async function revise(target) {
@@ -508,12 +718,16 @@ async function revise(target) {
   }
   reviseBox.hidden = false;
   reviseSentence.textContent = `"${source.text}"`;
-  const upfront = scene.id === "engine";
+  const upfront = Boolean(scene.part);
+  reviseChoice = null;
+  reviseFlags = {};
+  reviseSteps.hidden = false;
+  setReviseFlags({});
   if (upfront && mountStage(piece, scene)) setSliderHidden(true);
   revisePredict.hidden = false;
   let predicted = false;
   reviseOptions.replaceChildren(
-    ...scene.options.map((text) => {
+    ...scene.options.map((text, index) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "btn";
@@ -521,10 +735,16 @@ async function revise(target) {
       b.addEventListener("click", () => {
         if (predicted) return;
         predicted = true;
+        setReviseFlags({ predicted: true });
         b.setAttribute("aria-pressed", "true");
         reviseOptions.querySelectorAll("button").forEach((x) => (x.disabled = true));
-        if (upfront) setSliderHidden(false);
-        else mountStage(piece, scene);
+        if (upfront) {
+          reviseChoice = index;
+          setSliderHidden(false);
+        } else {
+          reviseChoice = index;
+          mountStage(piece, scene);
+        }
       });
       return b;
     }),
@@ -577,14 +797,14 @@ endBtn.addEventListener("click", async () => {
 
 openReplayBtn.addEventListener("click", openReplay);
 
-downloadDemoBtn.addEventListener("click", async () => {
+downloadSampleBtn.addEventListener("click", async () => {
   const { lastSession, lastTil } = await chrome.storage.local.get(["lastSession", "lastTil"]);
   if (!lastSession) return;
-  const bundle = await buildDemoBundle(lastSession, getAudio, blobToBase64, lastTil);
+  const bundle = await buildSampleBundle(lastSession, getAudio, blobToBase64, lastTil);
   const url = URL.createObjectURL(new Blob([JSON.stringify(bundle)], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = "demo_session.json";
+  a.download = "sample_session.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 });
@@ -831,6 +1051,45 @@ document.addEventListener("keydown", async (e) => {
   const store = chromeStore();
   if (!store) return;
   const mode = nextMode(await createCache(store).mode());
-  await store.set("demoMode", mode);
-  console.debug("[unfog] demo mode", mode);
+  await store.set("sampleMode", mode);
+  console.debug("[unfog] sample mode", mode);
+});
+
+async function loadRecordingShortcut(build) {
+  const { session: snapshot, tutor: shot } = build();
+  if (tutor?.recorder) return;
+  tutor = null;
+  tutorCard.hidden = true;
+  ended = false;
+  session = fromJSON(snapshot);
+  await save();
+  map?.week?.reset();
+  openMap();
+  if (shot) {
+    openTutor(shot.pieceId);
+    showTranscript(shot.answer, shot.grade.highlights);
+    setTaggedFeedback(feedbackTags(shot.grade));
+    tutor.answers.push(shot.answer);
+    tutor.step = nextTutorStep(tutor.step, shot.grade.verdict);
+    tutor.followUp = shot.grade.followUp;
+    tutorQuestion.textContent = shot.grade.followUp;
+    explainBtn.hidden = true;
+    showAnswerControls(true);
+  }
+  if (build === dayWeekFade) map?.week?.scrub(0);
+}
+
+document.addEventListener("keydown", (e) => {
+  const build = recordingShortcutFor(e);
+  if (build) loadRecordingShortcut(build);
+});
+
+const viewWrap = document.querySelector(".view-wrap");
+// The side panel may refuse real full screen, so fall back to filling the panel.
+document.getElementById("full").addEventListener("click", async () => {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  if (viewWrap.classList.toggle("expanded")) await viewWrap.requestFullscreen?.().then(() => viewWrap.classList.remove("expanded"), () => {});
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") viewWrap.classList.remove("expanded");
 });

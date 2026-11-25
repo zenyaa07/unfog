@@ -11,7 +11,7 @@
     <section class="glass card">
       <h1>Unfog</h1>
       <label for="question">Paste your assignment brief</label>
-      <textarea id="question" rows="6" maxlength="2000" autocomplete="off" placeholder="e.g. Explain how blockchain prevents fraud. Give one real example. Discuss limits."></textarea>
+      <textarea id="question" rows="6" maxlength="2000" autocomplete="off" placeholder="e.g. Explain how a turbofan engine produces thrust. Name its main parts and what each does."></textarea>
       <p id="start-error" class="tutor-feedback" role="alert" hidden>Could not read the brief. Check the connection and try again.</p>
       <button id="start" class="btn" type="button">Start</button>
     </section>
@@ -23,7 +23,24 @@
       <button id="end" class="btn" type="button">End</button>
     </header>
     <ol id="goals" class="goals" aria-label="Assignment goals" hidden></ol>
-    <canvas id="map"></canvas>
+    <div class="view-wrap">
+      <canvas id="map"></canvas>
+      <button id="full" class="btn full-btn" type="button" aria-label="Full screen">⛶</button>
+      <section id="to-connect" class="glass to-connect" aria-label="Still to connect" hidden>
+        <h2>Still to connect</h2>
+        <ul id="to-connect-list"></ul>
+      </section>
+      <section id="week" class="glass week" aria-label="Seven day fade" hidden>
+        <button id="week-play" class="btn" type="button">See day 7</button>
+        <div id="week-run" class="week-run" hidden>
+          <label for="week-range">Day <output id="week-day">0</output></label>
+          <input id="week-range" type="range" min="0" max="7" step="0.1" value="0">
+          <p id="week-note" class="week-note" hidden>This is what comes back to recall in AR</p>
+          <button id="week-back" class="btn" type="button">Back to today</button>
+        </div>
+      </section>
+    </div>
+    <img id="engine-still" class="engine-still" src="engine.png" alt="Turbofan engine cut-away: fan, compressor, combustion chamber, turbine and nozzle" hidden>
     <section id="terms-card" class="glass card confused" hidden>
       <h2>Confused terms</h2>
       <ul id="terms"></ul>
@@ -35,11 +52,16 @@
         <li><span class="dot dot-red"></span>Don't get yet</li>
         <li><span class="dot dot-yellow"></span>Page explains it</li>
         <li><span class="dot dot-green"></span>You explained it</li>
+        <li><span class="dot dot-gold"></span>You linked it</li>
       </ul>
     </section>
     <section id="tutor" class="glass card tutor" aria-live="polite" hidden>
       <p id="tutor-question" class="tutor-question"></p>
       <p id="tutor-feedback" class="tutor-feedback" hidden></p>
+      <div id="tutor-heard" class="tutor-heard" hidden>
+        <p id="tutor-transcript" class="tutor-transcript"></p>
+        <p id="tutor-source" class="tutor-source" hidden></p>
+      </div>
       <div class="tutor-actions">
         <button id="explain" class="btn" type="button">I get it!</button>
         <button id="mic" class="btn" type="button" hidden>Record</button>
@@ -59,19 +81,25 @@
     <section class="glass card">
       <h1>Session ended</h1>
       <button id="open-replay" class="link" type="button">Watch your 3D replay</button>
-      <button id="download-demo" class="link" type="button">Download session for web demo</button>
+      <button id="download-sample" class="link" type="button">Download sample session for web</button>
       <button id="new-session" class="btn" type="button">New session</button>
     </section>
     <section id="explainers" class="glass card explainers">
       <h2>Revise in 3D</h2>
       <ul id="explainer-list" class="explainer-list"></ul>
       <div id="revise" class="revise" hidden>
+        <ol id="revise-steps" class="revise-steps" aria-label="Revise steps" hidden></ol>
         <p id="revise-sentence" class="revise-sentence"></p>
         <div id="revise-predict" class="revise-predict" hidden>
           <p>What happens if you push the learning rate?</p>
           <div id="revise-options" class="revise-options"></div>
         </div>
         <div id="revise-stage" class="revise-stage" hidden></div>
+        <div id="revise-failure" class="revise-failure" role="status" hidden>
+          <p class="revise-failure-kind" id="revise-failure-kind"></p>
+          <p class="revise-failure-ask">What just happened, and why?</p>
+          <button id="revise-retry" class="btn" type="button">Try again</button>
+        </div>
         <button id="revise-explain" class="btn" type="button" hidden>Explain it out loud</button>
       </div>
       <p id="explainer-status" class="tutor-feedback" aria-live="polite" hidden></p>
