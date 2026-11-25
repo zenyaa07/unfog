@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.embed import embed
+from app import prepared
 from app.llm import complete_json
 from app.prompts import resolve_prompt
 from app.routes.split import STOPWORDS
@@ -92,11 +93,30 @@ def rules_matches(req: ResolveRequest) -> list[Match]:
     return matches
 
 
+def covers(target: str, text: str) -> bool:
+    # the page may split one paper sentence in two, so a long fragment of it also counts
+    return target in text or (len(text) >= 40 and text in target)
+
+
+def prepared_matches(req: ResolveRequest) -> list[Match]:
+    out: list[Match] = []
+    for piece in req.pieces:
+        part = prepared.part_for(label=piece.label)
+        target = prepared.norm(part["source"]) if part else ""
+        hit = next((s for s in req.sentences if target and covers(target, prepared.norm(s.text))), None)
+        if hit:
+            out.append(Match(pieceId=piece.id, sentenceId=hit.id, score=1.0, why=part["why"]))
+    return out
+
+
 @router.post("/resolve", response_model=ResolveResponse)
 async def resolve(req: ResolveRequest) -> ResolveResponse:
     piece_texts = [f"{p.label}. {p.question}" for p in req.pieces]
     vectors = await embed(piece_texts + [s.text for s in req.sentences]) if req.sentences else None
     if vectors is None:
+        packed = prepared_matches(req)
+        if packed:
+            return ResolveResponse(matches=packed, provider=prepared.PROVIDER)
         return ResolveResponse(matches=rules_matches(req), provider="rules", trace=[OFFLINE_TRACE])
 
     pvec, svec = vectors[: len(req.pieces)], vectors[len(req.pieces) :]
@@ -142,6 +162,8 @@ async def resolve(req: ResolveRequest) -> ResolveResponse:
             best[j.pieceId] = Match(
                 pieceId=j.pieceId, sentenceId=j.sentenceId, score=round(score, 3), why=j.why
             )
+    if provider == "rules" and (packed := prepared_matches(req)):
+        return ResolveResponse(matches=packed, provider=prepared.PROVIDER)
     return ResolveResponse(
         matches=list(best.values()), provider=provider, trace=[OFFLINE_TRACE] if provider == "rules" else []
     )

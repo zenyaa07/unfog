@@ -1,11 +1,13 @@
 import asyncio
 import os
+import re
 from urllib.parse import quote_plus
 
 import httpx
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from app import prepared
 from app.log import log_ai
 from app.routes.resolve import PieceIn
 
@@ -43,6 +45,20 @@ def query_for(kind: str, label: str, question: str) -> str:
     return f"{label} real world example"
 
 
+def wiki_fallback(label: str) -> tuple[str, str, str]:
+    term = re.sub(r"^what (is|are) ", "", label.strip(), flags=re.I).rstrip("?").strip()
+    # go=Go jumps straight to the article when the term matches one, instead of a results list
+    return f"Wikipedia: {term}", f"{WIKI_URL}{quote_plus(term)}&go=Go", ""
+
+
+def prepared_link(kind: str, label: str) -> tuple[str, str, str] | None:
+    part = prepared.part_for(label=label)
+    if not part:
+        return None
+    link = part["links"][KINDS.index(kind) % len(part["links"])]
+    return link["title"], link["url"], link["summary"]
+
+
 async def tavily(query: str) -> tuple[str, str, str] | None:
     key = os.getenv("TAVILY_API_KEY")
     if not key:
@@ -74,6 +90,6 @@ async def directions(req: DirectionsRequest) -> DirectionsResponse:
     hits = await asyncio.gather(*(tavily(q) for q in queries))
     out: list[Direction] = []
     for (kind, target), query, hit in zip(chosen, queries, hits):
-        title, url, snippet = hit or (f"Search: {query}", f"{WIKI_URL}{quote_plus(query)}", "")
+        title, url, snippet = hit or prepared_link(kind, target.label) or wiki_fallback(target.label)
         out.append(Direction(kind=kind, title=title, url=url, snippet=snippet, targetPieceId=target.id))
     return DirectionsResponse(directions=out)

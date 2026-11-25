@@ -8,7 +8,7 @@ The revise step lets you play with the idea before you explain it. For a jet eng
 
 The AR recap, "Fog returns", puts the engine on your desk. Parts you have not revisited fog up again over the following days: they stay clear for 24 hours and are fully fogged at 4 days. Tap a fogged part and it slides out, pauses so you can recall it, plays your own earlier explanation, then clears. Tap a clear part to see the paper sentence it came from.
 
-The demo paper is Almutairi et al., "Energetic and Exergetic Analysis of High-Bypass Turbofan Engines for Commercial Aircraft: Part I", Aerospace (MDPI) 13(1):27, 2026, CC BY.
+The sample paper is Almutairi et al., "Energetic and Exergetic Analysis of High-Bypass Turbofan Engines for Commercial Aircraft: Part I", Aerospace (MDPI) 13(1):27, 2026, CC BY.
 
 ## Setup
 
@@ -33,24 +33,24 @@ backend\.venv\Scripts\python -m pytest backend -q
 node --test "extension/tests/*.test.js"
 ```
 
-## Web demo
+## Web sample
 
 Judges may not install the extension, so `web/` is a read-only page that replays one real recorded session with the same 3D map, replay and Today I Learnt card. It makes no AI calls and does not touch `chrome.*` APIs. The banner reads "Recorded session, real outputs".
 
-The page loads `web/demo_session.json`. Nothing is made up for it: it must be exported from a real run.
+The page loads `web/sample_session.json`. Nothing is made up for it: it must be exported from a real run.
 
 1. Run a session with the extension and press End.
-2. On the "Session ended" screen press "Download session for web demo". The file includes your recorded audio for green pieces.
-3. Save the file as `web/demo_session.json` and commit it, so Render builds it into the site.
+2. On the "Session ended" screen press "Download sample session for web". The file includes your recorded audio for green pieces.
+3. Save the file as `web/sample_session.json` and commit it, so Render builds it into the site.
 4. Build and open locally: `python scripts/build_web.py`, then serve `web/dist` with any static server (for example `python -m http.server -d web/dist`).
 
-The file also carries the exact Today I Learnt card you saw in the replay, so the demo shows the same card. If the card is missing, the demo falls back to the source-sentence card and says so ("Offline mode"). Recorded audio is webm, which iOS Safari may not play; the demo still works without sound there.
+The file also carries the exact Today I Learnt card you saw in the replay, so the sample shows the same card. If the card is missing, the sample falls back to the source-sentence card and says so ("Offline mode"). Recorded audio is webm, which iOS Safari may not play; the sample still works without sound there.
 
-Without that file the page shows "No recorded session yet". `scripts/build_web.py` copies `extension/lib`, `extension/vendor` and `extension/fonts` into `web/dist` so the demo reuses the extension code without duplicating it in git.
+Without that file the page shows "No recorded session yet". `scripts/build_web.py` copies `extension/lib`, `extension/vendor` and `extension/fonts` into `web/dist` so the sample reuses the extension code without duplicating it in git.
 
-Deploy on Render (free tier) with `render.yaml`: create a Blueprint from this repo, then fill in the environment variables it lists for `unfog-api`. Set `ALLOWED_ORIGINS` to the static site's origin and the extension origin, comma separated (for example `https://unfog-web.onrender.com,chrome-extension://<your extension id>`). Point `extension/lib/config.js` at the deployed API URL. After deploy, check `/health` and open the demo on a phone. The deploy and the phone check are still pending.
+Deploy on Render (free tier) with `render.yaml`: create a Blueprint from this repo, then fill in the environment variables it lists for `unfog-api`. Set `ALLOWED_ORIGINS` to the static site's origin and the extension origin, comma separated (for example `https://unfog-web.onrender.com,chrome-extension://<your extension id>`). Point `extension/lib/config.js` at the deployed API URL. After deploy, check `/health` and open the sample on a phone. The deploy and the phone check are still pending.
 
-Success measure: run the full demo session 3 times in a row with zero errors. Pending, not yet done.
+Success measure: run the full sample session 3 times in a row with zero errors. Pending, not yet done.
 
 ## Evals
 
@@ -64,7 +64,7 @@ No accuracy numbers are recorded yet. The targets are goals, not results: the tu
 
 - Web pages only. PDFs are not read.
 - The AI can be wrong. The tutor's accuracy has not been measured yet.
-- Offline mode (all AI providers failing) uses keyword matching and never awards green.
+- When all AI providers fail, the turbofan paper uses a prepared pack (`backend/app/packs/turbofan.json`): exact source sentences, key-fact grading that can turn a part green, checked links and explainer steps. Other topics use keyword matching and never award green.
 - Chrome only.
 - Interactive revise scenes cover jet engine parts and learning rate. Other topics use the AI watch-only explainer.
 - To test the AR recap without waiting, add `?days=N` to its URL. It simulates N days passing, so `?days=3` shows parts that have partly fogged.
@@ -77,4 +77,4 @@ No accuracy numbers are recorded yet. The targets are goals, not results: the tu
 - Your session and your audio are stored only in your browser.
 - Page sentences and your recording are sent once to the backend for grading. The backend does not store them.
 - The backend logs the size of each AI input and the AI outputs, never audio.
-- The AR demo uses a recorded session.
+- The AR sample uses a recorded session.

@@ -46,6 +46,19 @@ export function tilRequest(session) {
   };
 }
 
+export function noteSections(session) {
+  const explained = tilRequest(session).greenPieces.map((p) => ({ label: p.label, transcript: p.transcript, sourceText: p.sourceText, url: p.url }));
+  const paper = [];
+  for (const piece of session.pieces) {
+    if (piece.state !== "yellow") continue;
+    const ev = evidenceFor(piece, session.sources);
+    if (!ev) continue;
+    const source = session.sources.find((x) => x.id === ev.sourceId);
+    paper.push({ label: clip(piece.label, LIMITS.label), sourceText: clip(source.text, LIMITS.sourceText), url: isHttpUrl(source.url ?? "") ? source.url : "" });
+  }
+  return { explained, paper };
+}
+
 export function stillBuilding(session) {
   return session.pieces.filter((p) => p.state === "yellow").map((p) => p.label);
 }
@@ -159,6 +172,31 @@ export function renderTil(root, card, session, { onClose } = {}) {
   for (const g of groups) section(`${g.number}. ${g.text}`, g.lines);
   if (other.length) section(groups.length ? "Other notes" : "", other);
   if (!groups.length && !other.length) root.append(el("p", "muted", "Nothing sourced to show yet. Explain a piece out loud to turn it green."));
+
+  const notes = noteSections(session);
+  const noteBlock = (title, kind, items, body) => {
+    if (!items.length) return;
+    const wrap = el("div", "til-notes");
+    wrap.append(el("p", `til-label til-label-${kind}`, title));
+    const list = el("ul", "til-lines");
+    for (const it of items) {
+      const item = el("li", "til-line");
+      item.append(el("span", "til-note-label", it.label));
+      for (const [cls, text] of body(it)) item.append(el("span", cls, text));
+      if (it.url) {
+        const a = el("a", "til-chip", hostname(it.url));
+        a.href = it.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        item.append(a);
+      }
+      list.append(item);
+    }
+    wrap.append(list);
+    root.append(wrap);
+  };
+  noteBlock("You explained", "green", notes.explained, (it) => [["til-text", it.transcript ? `You said: ${it.transcript}` : "You explained this out loud."], ["til-source", `Source: ${it.sourceText}`]]);
+  noteBlock("What the paper says", "yellow", notes.paper, (it) => [["til-source", it.sourceText]]);
 
   if (card.stillRed.length) root.append(dotList("Still unclear", card.stillRed, "red"));
   const building = stillBuilding(session);

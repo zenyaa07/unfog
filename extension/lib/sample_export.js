@@ -14,7 +14,7 @@ export function yellowShotKeys(session) {
   return [...new Set(keys)];
 }
 
-export async function buildDemoBundle(session, getAudio, blobToBase64, lastTil) {
+export async function buildSampleBundle(session, getAudio, blobToBase64, lastTil) {
   const audio = {};
   for (const key of greenAudioKeys(session)) {
     const blob = await getAudio(key).catch(() => null);

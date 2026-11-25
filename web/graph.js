@@ -1,16 +1,18 @@
 import * as THREE from "./vendor/three.module.js";
-import { backdrop, gridFloor } from "./lib/engine_view.js";
-import { NODES, EDGES, PAPER, nextStep } from "./lib/concept_graph.js";
+import { COLORS, SIZES } from "./lib/map3d.js";
+import { TERM, NODES, EDGES, PAPER, nextStep } from "./lib/concept_graph.js";
 import { returnedFog, nowFor } from "./lib/fog_return.js";
 import { startHandTracker } from "./lib/hand_tracker.js";
-import { classifyHand, actionFor, createGestureFilter, approach } from "./lib/gestures.js?v=38";
+import { classifyHand, actionFor, createGestureFilter, approach } from "./lib/gestures.js";
 
 const HAND_MS = 1000 / 10;
 const SPREAD_PER_MS = 1 / 600;
 const EASE = 0.12;
-const RADIUS = 2.6;
-const GATHERED = 0.35;
+const RADIUS = 4.2;
+const GATHERED = 0.3;
 const FOCUS_SCALE = 1.5;
+const DOT = 0.09;
+const MIST_COUNT = 160;
 
 const params = new URLSearchParams(location.search);
 const useHands = !params.has("nohands");
@@ -27,52 +29,99 @@ const fog = returnedFog(0, nowFor(location.search, 0));
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.setClearColor(COLORS.space, 1);
 document.body.append(renderer.domElement);
 
+// Same lights and matte spheres as the fog map in the extension panel.
 const scene = new THREE.Scene();
-scene.background = backdrop();
-scene.add(new THREE.HemisphereLight(0xffffff, 0x223, 1.2));
-const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-sun.position.set(3, 6, 5);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x303030, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(5, 10, 7);
 scene.add(sun);
-scene.add(gridFloor(-2.2));
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
 const graph = new THREE.Group();
 scene.add(graph);
 
-const lit = new THREE.Color("#6FB7FF");
-const dim = new THREE.Color("#3A4150");
-// Spread around a tilted ring so every node and its card stay visible from the front.
+let seed = 7;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const sphere = new THREE.SphereGeometry(1, 32, 16);
+const matte = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, transparent: true });
+
+const term = new THREE.Mesh(sphere, matte(COLORS.term));
+term.scale.setScalar(SIZES.term);
+graph.add(term);
+
+// Understood ideas are green; as days pass they slide back toward red like the fog map.
+const pieceColor = COLORS.green.clone().lerp(fog > 0.5 ? COLORS.red : COLORS.yellow, Math.min(1, fog * 1.4));
 const home = NODES.map((_, i) => {
   const a = (i / NODES.length) * Math.PI * 2 + Math.PI / 2;
-  return new THREE.Vector3(Math.cos(a) * RADIUS, Math.sin(a) * RADIUS * 0.62, Math.sin(a * 2) * 0.4);
+  return new THREE.Vector3(Math.cos(a) * RADIUS, Math.sin(a) * RADIUS * 0.6, Math.sin(a * 2) * 0.6);
 });
-// Forgotten ideas drift away from each other, so the links visibly stretch.
-const driftDir = home.map((p, i) => p.clone().normalize().add(new THREE.Vector3(0, 0, i % 2 ? 0.5 : -0.5)));
-
-const sphere = new THREE.SphereGeometry(0.32, 32, 16);
-const nodes = NODES.map((n) => {
-  const color = lit.clone().lerp(dim, fog);
-  const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6 * (1 - fog) + 0.05, roughness: 0.35, metalness: 0.1, transparent: true, opacity: 1 - 0.55 * fog });
-  const mesh = new THREE.Mesh(sphere, mat);
-  mesh.userData.id = n.id;
+const driftDir = home.map((p, i) => p.clone().normalize().add(new THREE.Vector3(0, 0, i % 2 ? 0.4 : -0.4)));
+const nodes = NODES.map(() => {
+  const mesh = new THREE.Mesh(sphere, matte(pieceColor));
+  mesh.material.opacity = 1 - 0.4 * fog;
   graph.add(mesh);
   return mesh;
 });
 
-const lineGeo = new THREE.BufferGeometry();
-lineGeo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(EDGES.length * 6), 3));
-graph.add(new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0x9fc6ff, transparent: true, opacity: 0.55 * (1 - 0.7 * fog) })));
-const index = new Map(NODES.map((n, i) => [n.id, i]));
+// One small dot per quoted sentence, like the source dots around a piece in the panel map.
+const dotMat = new THREE.MeshStandardMaterial({ color: COLORS.source, roughness: 0.6 });
+const dots = NODES.flatMap((n, i) => n.quotes.map((_, k) => {
+  const mesh = new THREE.Mesh(sphere, dotMat);
+  mesh.scale.setScalar(DOT * (0.7 + rand() * 0.6));
+  graph.add(mesh);
+  const a = rand() * Math.PI * 2;
+  return { mesh, owner: i, offset: new THREE.Vector3(Math.cos(a), Math.sin(a) * 0.8, rand() - 0.5).multiplyScalar(0.75 + k * 0.15) };
+}));
 
-const labels = NODES.map((n) => {
+const index = new Map(NODES.map((n, i) => [n.id, i]));
+const segments = (count, color, opacity) => {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(count * 6), 3));
+  graph.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false })));
+  return geo.attributes.position;
+};
+const linkPos = segments(EDGES.length + NODES.length, 0xe8707a, 0.45 * (1 - 0.5 * fog));
+const dotPos = segments(dots.length, 0xc9ced6, 0.2);
+
+function puffTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(200,210,235,0.55)");
+  grad.addColorStop(0.5, "rgba(170,180,210,0.2)");
+  grad.addColorStop(1, "rgba(150,160,200,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+// Mist thickens as the ideas fade, the same signal as the panel map.
+const puff = puffTexture();
+const mist = Array.from({ length: MIST_COUNT }, () => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xb8bec8, transparent: true, depthWrite: false, opacity: 0.05 + 0.25 * fog }));
+  s.scale.setScalar(3 + rand() * 4);
+  s.position.set((rand() - 0.5) * 18, (rand() - 0.5) * 9, (rand() - 0.5) * 8);
+  s.userData = { base: s.position.clone(), ph: rand() * Math.PI * 2, sp: 0.1 + rand() * 0.15 };
+  scene.add(s);
+  return s;
+});
+
+const card = (cls, html) => {
   const el = document.createElement("div");
-  el.className = "part-label graph-label";
-  el.innerHTML = `<strong>${n.name}</strong><span>${n.meaning}</span><q>${n.quote}</q><cite>${PAPER}, §${n.section}</cite>`;
+  el.className = `part-label graph-label ${cls}`;
+  el.innerHTML = html;
   overlay.append(el);
   return el;
+};
+const termLabel = card("is-term", `<strong>${TERM.name}</strong><span>${TERM.meaning}</span>`);
+const labels = NODES.map((n) => {
+  const q = n.quotes[0];
+  return card("", `<strong>${n.name}</strong><span>${n.meaning}</span><q>${q.text}</q><cite>${PAPER.cite}, ${q.section === "Abstract" ? "Abstract" : `§${q.section}`}</cite>`);
 });
 
 let spread = 0;
@@ -82,8 +131,7 @@ let step = -1;
 let spin = 0;
 let last = 0;
 let lastAction = null;
-let lastStepAt = 0;
-const HOLD_STEP_MS = 1800;
+let dragging = false;
 const hand = { gesture: null };
 const gestureFilter = createGestureFilter({ enterFrames: 3, missFrames: 2 });
 const fps = { frames: 0, hand: 0, since: 0 };
@@ -105,33 +153,50 @@ function act(action) {
 function layout(dt, now) {
   spread = approach(spread, spreadTarget, dt * SPREAD_PER_MS);
   const s = GATHERED + (1 - GATHERED) * spread;
-  const bob = now * 0.001;
+  const t = now * 0.001;
   nodes.forEach((m, i) => {
-    const target = home[i].clone().multiplyScalar(s).addScaledVector(driftDir[i], fog * 0.9);
-    target.y += Math.sin(bob + i) * 0.05;
+    const target = home[i].clone().multiplyScalar(s).addScaledVector(driftDir[i], fog * 1.2);
+    target.y += Math.sin(t + i) * 0.06;
     m.position.lerp(target, EASE);
-    const size = (i === selected ? FOCUS_SCALE : 1) * (0.7 + 0.3 * spread);
+    const size = SIZES.piece * (i === selected ? FOCUS_SCALE : 1) * (0.75 + 0.25 * spread);
     m.scale.setScalar(m.scale.x + (size - m.scale.x) * EASE);
   });
-  const pos = lineGeo.attributes.position;
-  EDGES.forEach(([a, b], k) => {
-    pos.setXYZ(k * 2, ...nodes[index.get(a)].position.toArray());
-    pos.setXYZ(k * 2 + 1, ...nodes[index.get(b)].position.toArray());
+  dots.forEach((d, k) => {
+    d.mesh.position.copy(nodes[d.owner].position).addScaledVector(d.offset, 0.4 + 0.6 * spread + fog * 0.5);
+    dotPos.setXYZ(k * 2, ...nodes[d.owner].position.toArray());
+    dotPos.setXYZ(k * 2 + 1, ...d.mesh.position.toArray());
   });
-  pos.needsUpdate = true;
+  EDGES.forEach(([a, b], k) => {
+    linkPos.setXYZ(k * 2, ...nodes[index.get(a)].position.toArray());
+    linkPos.setXYZ(k * 2 + 1, ...nodes[index.get(b)].position.toArray());
+  });
+  nodes.forEach((m, i) => {
+    const k = EDGES.length + i;
+    linkPos.setXYZ(k * 2, 0, 0, 0);
+    linkPos.setXYZ(k * 2 + 1, ...m.position.toArray());
+  });
+  linkPos.needsUpdate = dotPos.needsUpdate = true;
+  for (const m of mist) {
+    const u = m.userData;
+    m.position.set(u.base.x + Math.sin(t * u.sp + u.ph) * 0.6, u.base.y + Math.cos(t * u.sp * 0.8 + u.ph) * 0.3, u.base.z);
+  }
 }
 
 const at = new THREE.Vector3();
+const screen = (obj) => {
+  obj.getWorldPosition(at).project(camera);
+  return { x: ((at.x + 1) / 2) * innerWidth, y: ((1 - at.y) / 2) * innerHeight, above: at.y > 0 };
+};
 function placeLabels() {
+  const c = screen(term);
+  termLabel.style.opacity = 1;
+  termLabel.style.transform = `translate(-50%, 0) translate(${c.x}px, ${c.y + 40 + 30 * spread}px)`;
   nodes.forEach((m, i) => {
-    m.getWorldPosition(at).project(camera);
-    const x = ((at.x + 1) / 2) * innerWidth;
-    const y = ((1 - at.y) / 2) * innerHeight;
-    const above = at.y > 0;
+    const p = screen(m);
     const el = labels[i];
     el.style.opacity = i === selected ? 1 : Math.max(0, spread * 2 - 1) * (selected < 0 ? 1 : 0.35);
     el.classList.toggle("is-focus", i === selected);
-    el.style.transform = above ? `translate(-50%, -100%) translate(${x}px, ${y - 34}px)` : `translate(-50%, 0) translate(${x}px, ${y + 34}px)`;
+    el.style.transform = p.above ? `translate(-50%, -100%) translate(${p.x}px, ${p.y - 30}px)` : `translate(-50%, 0) translate(${p.x}px, ${p.y + 30}px)`;
   });
 }
 
@@ -139,14 +204,7 @@ function frame(now) {
   const dt = last ? Math.min(100, now - last) : 0;
   last = now;
   const action = actionFor(hand.gesture);
-  // Holding the peace sign keeps stepping, one idea every HOLD_STEP_MS.
-  if (action !== lastAction) {
-    act(action);
-    if (action === "next") lastStepAt = now;
-  } else if (action === "next" && now - lastStepAt > HOLD_STEP_MS) {
-    act(action);
-    lastStepAt = now;
-  }
+  if (action !== lastAction) act(action);
   lastAction = action;
   if (!dragging) spin += dt * 0.00015 * (1 - spread);
   graph.rotation.y = spin + Math.sin(now * 0.0004) * 0.12 * spread;
@@ -164,13 +222,12 @@ function frame(now) {
   }
 }
 
-let dragging = false;
 function start() {
   document.querySelector(".start").hidden = true;
   overlay.hidden = false;
   fpsEl.hidden = !showFps;
   hint.hidden = !useHands;
-  camera.position.set(0, 0.6, 9);
+  camera.position.set(0, 1, 15);
   camera.lookAt(0, 0, 0);
   const raycaster = new THREE.Raycaster();
   let drag = null;

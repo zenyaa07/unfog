@@ -23,7 +23,7 @@ test("cacheKey differs by path", () => {
 });
 
 test("record mode saves and looks up a response", async () => {
-  const cache = createCache(memStore({ demoMode: "record" }));
+  const cache = createCache(memStore({ sampleMode: "record" }));
   assert.equal(await cache.mode(), "record");
   const k = cacheKey("/split", { term: "a" });
   await cache.save(k, { v: 1 });
@@ -31,7 +31,7 @@ test("record mode saves and looks up a response", async () => {
 });
 
 test("replay mode with no entry resolves undefined", async () => {
-  const cache = createCache(memStore({ demoMode: "replay" }));
+  const cache = createCache(memStore({ sampleMode: "replay" }));
   assert.equal(await cache.mode(), "replay");
   assert.equal(await cache.lookup("missing"), undefined);
 });

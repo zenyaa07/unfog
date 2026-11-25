@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app import prepared
 from app.llm import complete_json
 from app.prompts import explainer_prompt
 
@@ -101,11 +102,33 @@ def card(req: ExplainerRequest) -> CardScript:
     )
 
 
+def prepared_script(req: ExplainerRequest) -> CardScript | None:
+    part = prepared.part_for(req.pieceLabel, req.sourceSentence)
+    if not part:
+        return None
+    xs = [-3 + 6 * i / max(len(part["explainer"]) - 1, 1) for i in range(len(part["explainer"]))]
+    steps = [
+        Step(
+            caption=text,
+            actors=[Actor(id="air", shape="sphere", color="blue", position=[xs[0], 0, 0])] if i == 0 else [],
+            moves=[] if i == 0 else [Move(actorId="air", to=[xs[i], 0, 0], ms=1200)],
+        )
+        for i, text in enumerate(part["explainer"])
+    ]
+    return PreparedScript(title=part["label"], steps=steps)
+
+
+class PreparedScript(Script):
+    steps: list[Step] = Field(min_length=1, max_length=5)
+
+
 @router.post("/explainer", response_model=ExplainerResponse)
 async def explainer(req: ExplainerRequest) -> ExplainerResponse:
     result, provider = await complete_json(
         explainer_prompt(req.pieceLabel, req.sourceSentence, req.missingPiece),
         LlmScript,
-        lambda: card(req),
+        lambda: prepared_script(req) or card(req),
     )
+    if isinstance(result, PreparedScript):
+        provider = prepared.PROVIDER
     return ExplainerResponse(**result.model_dump(), provider=provider)

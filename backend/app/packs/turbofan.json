@@ -1,0 +1,505 @@
+{
+  "topic": "turbofan",
+  "triggers": [
+    "turbofan",
+    "mdpi.com/2226-4310/13/1/27"
+  ],
+  "goals": [
+    "Explain how a turbofan turns fuel into forward thrust",
+    "Name the five main parts from fan to nozzle",
+    "Describe what each part does to the air"
+  ],
+  "paper": "Energetic and Exergetic Analysis of High-Bypass Turbofan Engines for Commercial Aircraft: Part I, Operation and Performance (MDPI Aerospace 13(1), 27)",
+  "parts": [
+    {
+      "id": "fan",
+      "label": "Fan",
+      "question": "What does the fan do to the incoming air, and where does that air go next?",
+      "source": "The diffuser converts the air’s kinetic energy into static pressure, and the fan further compresses it (with a pressure ratio of approximately 1.2–2.0) before directing it to the core compressor and bypass nozzle.",
+      "why": "It names the fan's job (a small pressure rise) and the two places its air goes.",
+      "connect": "The fan is powered by the low-pressure turbine at the back. How does energy get from the turbine to the fan?",
+      "facts": [
+        {
+          "id": "compress",
+          "phrases": [
+            "compress",
+            "pressure",
+            "squeez",
+            "push"
+          ],
+          "followUp": "What does the fan do to the air's pressure?",
+          "missing": "how the fan raises pressure"
+        },
+        {
+          "id": "split",
+          "phrases": [
+            "bypass",
+            "core",
+            "two stream",
+            "split",
+            "around the core"
+          ],
+          "followUp": "Where does the fan's air go after it leaves the fan?",
+          "missing": "where the air goes: core and bypass"
+        },
+        {
+          "id": "driven",
+          "phrases": [
+            "turbine",
+            "shaft",
+            "driven",
+            "powered"
+          ],
+          "followUp": "What part of the engine turns the fan?",
+          "missing": "what turns the fan"
+        }
+      ],
+      "til": "The fan gives a small pressure rise (about 1.2 to 2.0) and splits the air into core and bypass streams.",
+      "explainer": [
+        "Air enters the front of the engine.",
+        "The fan blades squeeze it a little, about 1.2 to 2 times.",
+        "Most of that air goes around the core through the bypass duct.",
+        "The rest goes into the core compressor."
+      ],
+      "revise": {
+        "push": "Spin the fan faster",
+        "options": [
+          "Thrust goes up",
+          "Thrust goes down",
+          "Nothing changes"
+        ],
+        "answer": 0,
+        "why": "A faster fan moves more air backwards each second, so the engine pushes harder."
+      },
+      "links": [
+        {
+          "title": "Turbofan",
+          "url": "https://en.wikipedia.org/wiki/Turbofan",
+          "summary": "Wikipedia overview of how a turbofan splits air into core and bypass flow."
+        },
+        {
+          "title": "Bypass ratio",
+          "url": "https://en.wikipedia.org/wiki/Bypass_ratio",
+          "summary": "Wikipedia on how much air skips the core, and why high bypass saves fuel."
+        },
+        {
+          "title": "Turbofan Engine",
+          "url": "https://www.grc.nasa.gov/www/k-12/airplane/aturbf.html",
+          "summary": "NASA Glenn diagram and thrust equation for a turbofan."
+        }
+      ],
+      "misconceptions": [
+        {
+          "id": "burns",
+          "phrases": [
+            "fan burns",
+            "burns fuel in the fan",
+            "fuel in the fan",
+            "fan ignites"
+          ],
+          "text": "You said the fan burns fuel, but the fan only moves and squeezes air. Fuel burns later, in the combustion chamber.",
+          "recheck": "If no fuel burns at the fan, what does the fan change about the air?"
+        },
+        {
+          "id": "allcore",
+          "phrases": [
+            "all the air goes into the core",
+            "all of the air goes into the core",
+            "all air goes into the core",
+            "all the air goes to the core",
+            "all of it goes into the core"
+          ],
+          "text": "You said all the air goes into the core, but most of the fan's air goes around the core through the bypass duct.",
+          "recheck": "Which stream carries most of the fan's air, and where does it go?"
+        }
+      ]
+    },
+    {
+      "id": "compressor",
+      "label": "Compressor",
+      "question": "How do the low and high pressure compressors work together?",
+      "source": "The working principle of the turbofan engines, twin-spool configuration (Figure 1A), is the low-pressure compressor (LPC) initially compresses the air before it enters the high-pressure compressor (HPC), which undergoes further compression generating high-pressure gases before reaching the combustor.",
+      "why": "It gives the order of the two compressors and what leaves them: high-pressure gas for the combustor.",
+      "connect": "The high-pressure compressor is turned by the high-pressure turbine. What would happen to the compressor if the turbine slowed down?",
+      "facts": [
+        {
+          "id": "stages",
+          "phrases": [
+            "low pressure",
+            "low-pressure",
+            "lpc",
+            "high pressure",
+            "high-pressure",
+            "hpc",
+            "two compressor",
+            "stages",
+            "low compressor",
+            "high compressor",
+            "low one",
+            "high one",
+            "two compressors",
+            "first compressor",
+            "second compressor"
+          ],
+          "followUp": "There are two compressors in a row. Which one comes first?",
+          "missing": "the low then high pressure order"
+        },
+        {
+          "id": "squeeze",
+          "phrases": [
+            "compress",
+            "pressure",
+            "squeez"
+          ],
+          "followUp": "What happens to the air's pressure inside the compressor?",
+          "missing": "that pressure rises"
+        },
+        {
+          "id": "toburner",
+          "phrases": [
+            "combust",
+            "burner",
+            "fuel",
+            "burn"
+          ],
+          "followUp": "Where does the high-pressure air go next?",
+          "missing": "where the air goes next"
+        }
+      ],
+      "til": "The low-pressure compressor squeezes first, then the high-pressure compressor squeezes more before the combustor.",
+      "explainer": [
+        "Core air enters the low-pressure compressor.",
+        "Rows of blades squeeze it step by step.",
+        "The high-pressure compressor squeezes it much harder.",
+        "Hot, high-pressure air is ready for the combustor."
+      ],
+      "revise": {
+        "push": "Raise the compressor pressure too far",
+        "options": [
+          "The air flow breaks down and the engine shakes",
+          "Thrust rises smoothly forever",
+          "The fan stops"
+        ],
+        "answer": 0,
+        "why": "Past its limit the compressor cannot hold the pressure, the flow reverses for a moment (a surge) and the engine shakes."
+      },
+      "links": [
+        {
+          "title": "Axial compressor",
+          "url": "https://en.wikipedia.org/wiki/Axial_compressor",
+          "summary": "Wikipedia on rows of rotating and fixed blades that raise pressure stage by stage."
+        },
+        {
+          "title": "Compressor stall",
+          "url": "https://en.wikipedia.org/wiki/Compressor_stall",
+          "summary": "Wikipedia on stall and surge when a compressor is pushed past its limit."
+        },
+        {
+          "title": "Compressors",
+          "url": "https://www.grc.nasa.gov/www/k-12/airplane/compress.html",
+          "summary": "NASA Glenn explanation of axial and centrifugal jet engine compressors."
+        }
+      ],
+      "misconceptions": [
+        {
+          "id": "heat",
+          "phrases": [
+            "main job is to heat",
+            "job is to heat",
+            "main job is heat",
+            "mainly heat",
+            "main job is temperature"
+          ],
+          "text": "You said temperature, but the compressor's main job is raising pressure.",
+          "recheck": "What does the compressor raise, stage by stage, before the air reaches the burner?"
+        },
+        {
+          "id": "speed",
+          "phrases": [
+            "speeds up the air",
+            "speed up the air",
+            "makes the air faster",
+            "accelerates the air"
+          ],
+          "text": "You said the compressor speeds the air up, but it squeezes the air into less space so its pressure rises.",
+          "recheck": "What happens to the space the air takes up as it passes through the compressor stages?"
+        }
+      ]
+    },
+    {
+      "id": "combustion",
+      "label": "Combustion chamber",
+      "question": "What happens inside the combustion chamber?",
+      "source": "Fuel mixes with the compressed air in the combustor, generating high-temperature gases.",
+      "why": "It says what goes in (fuel and compressed air) and what comes out (hot gas).",
+      "connect": "The hot gas from the combustor goes into the turbine. Why does the turbine need the gas to be hot?",
+      "facts": [
+        {
+          "id": "fuel",
+          "phrases": [
+            "fuel",
+            "kerosene"
+          ],
+          "followUp": "What gets added to the air in the combustion chamber?",
+          "missing": "that fuel is added"
+        },
+        {
+          "id": "mix",
+          "phrases": [
+            "mix",
+            "compressed air",
+            "with air",
+            "with the air",
+            "into the air",
+            "air and fuel",
+            "fuel and air"
+          ],
+          "followUp": "What does the fuel mix with?",
+          "missing": "what the fuel mixes with"
+        },
+        {
+          "id": "hot",
+          "phrases": [
+            "hot",
+            "high temperature",
+            "high-temperature",
+            "heat",
+            "burn",
+            "ignit"
+          ],
+          "followUp": "What comes out of the combustion chamber?",
+          "missing": "that hot gas comes out"
+        }
+      ],
+      "til": "In the combustor, fuel mixes with compressed air and burns to make high-temperature gas.",
+      "explainer": [
+        "High-pressure air arrives from the compressor.",
+        "Fuel is sprayed in and mixes with it.",
+        "The mix burns and gets very hot.",
+        "Hot gas rushes back toward the turbine."
+      ],
+      "revise": {
+        "push": "Add much more fuel",
+        "options": [
+          "Gas gets hotter and the turbine blades risk overheating",
+          "The engine gets colder",
+          "Thrust drops to zero"
+        ],
+        "answer": 0,
+        "why": "More fuel makes hotter gas, which gives more power until the turbine blades reach their temperature limit."
+      },
+      "links": [
+        {
+          "title": "Combustor",
+          "url": "https://en.wikipedia.org/wiki/Combustor",
+          "summary": "Wikipedia on how a gas turbine combustor mixes fuel and air and keeps the flame stable."
+        },
+        {
+          "title": "Brayton cycle",
+          "url": "https://en.wikipedia.org/wiki/Brayton_cycle",
+          "summary": "Wikipedia on the compress, burn, expand cycle every jet engine follows."
+        },
+        {
+          "title": "Combustors",
+          "url": "https://www.grc.nasa.gov/www/k-12/airplane/burner.html",
+          "summary": "NASA Glenn page on the burner and why it limits turbine temperature."
+        }
+      ],
+      "misconceptions": [
+        {
+          "id": "explode",
+          "phrases": [
+            "fuel explod",
+            "explodes in bursts",
+            "explode in bursts"
+          ],
+          "text": "You said the fuel explodes, but it burns steadily and nonstop, like a flame that never goes out.",
+          "recheck": "Does the burning happen in bursts or all the time, and what does it do to the gas?"
+        }
+      ]
+    },
+    {
+      "id": "turbine",
+      "label": "Turbine",
+      "question": "What drives the turbine, and what does the turbine drive?",
+      "source": "These gases expand in the high-pressure turbine (HPT), which drives the HPC.",
+      "why": "It links the turbine to the compressor: the hot gas spins the turbine, and the turbine turns the compressor.",
+      "connect": "The low-pressure turbine powers the fan. How does one turbine drive a part at the other end of the engine?",
+      "facts": [
+        {
+          "id": "expand",
+          "phrases": [
+            "expand",
+            "hot gas",
+            "gas expands",
+            "spin"
+          ],
+          "followUp": "What makes the turbine spin?",
+          "missing": "what makes it spin"
+        },
+        {
+          "id": "drives",
+          "phrases": [
+            "compressor",
+            "hpc",
+            "fan",
+            "drive",
+            "powers",
+            "powering"
+          ],
+          "followUp": "What does the turbine turn?",
+          "missing": "what the turbine turns"
+        },
+        {
+          "id": "shaft",
+          "phrases": [
+            "shaft",
+            "spool",
+            "connected",
+            "linked"
+          ],
+          "followUp": "How is the turbine connected to the part it turns?",
+          "missing": "the shaft linking them"
+        }
+      ],
+      "til": "Hot gas expands through the high-pressure turbine, which turns the high-pressure compressor.",
+      "explainer": [
+        "Hot gas from the combustor hits the turbine blades.",
+        "The gas expands and spins the turbine.",
+        "A shaft links the turbine to the compressor.",
+        "So the turbine pays for the compressor's work."
+      ],
+      "revise": {
+        "push": "Raise the turbine inlet temperature too far",
+        "options": [
+          "The blades glow and can fail",
+          "The turbine spins backwards",
+          "Nothing changes"
+        ],
+        "answer": 0,
+        "why": "Turbine blades have a temperature limit. Past it the metal softens, which is why inlet temperature limits engine design."
+      },
+      "links": [
+        {
+          "title": "Turbine blade",
+          "url": "https://en.wikipedia.org/wiki/Turbine_blade",
+          "summary": "Wikipedia on turbine blades, their cooling and their temperature limit."
+        },
+        {
+          "title": "Gas turbine",
+          "url": "https://en.wikipedia.org/wiki/Gas_turbine",
+          "summary": "Wikipedia on how the turbine drives the compressor through a shaft."
+        },
+        {
+          "title": "Turbines",
+          "url": "https://www.grc.nasa.gov/www/k-12/airplane/turbine.html",
+          "summary": "NASA Glenn page on how the turbine takes energy from hot gas."
+        }
+      ],
+      "misconceptions": [
+        {
+          "id": "thrust",
+          "phrases": [
+            "turbine makes the thrust",
+            "turbine makes thrust",
+            "turbine creates thrust",
+            "turbine produces thrust",
+            "turbine pushes the plane"
+          ],
+          "text": "You said the turbine makes the thrust, but the turbine takes energy out of the gas to turn the shafts. Thrust comes from the fan and the nozzle.",
+          "recheck": "What does the turbine use its spinning for?"
+        }
+      ]
+    },
+    {
+      "id": "nozzle",
+      "label": "Nozzle",
+      "question": "How does the nozzle turn leftover energy into thrust?",
+      "source": "The remaining exhaust energy is converted into thrust through the core nozzle, while additional thrust is generated by the expansion of bypass air in either a separate or common nozzle.",
+      "why": "It shows thrust comes from two places: the core nozzle and the bypass air.",
+      "connect": "Most thrust in a high-bypass engine comes from the fan's bypass air. How does that change what the nozzle does?",
+      "facts": [
+        {
+          "id": "thrust",
+          "phrases": [
+            "thrust",
+            "push",
+            "forward"
+          ],
+          "followUp": "What does the nozzle produce for the aircraft?",
+          "missing": "that it makes thrust"
+        },
+        {
+          "id": "exhaust",
+          "phrases": [
+            "exhaust",
+            "leftover",
+            "remaining",
+            "speed",
+            "fast"
+          ],
+          "followUp": "What does the nozzle use to make thrust?",
+          "missing": "what energy it uses"
+        },
+        {
+          "id": "bypass",
+          "phrases": [
+            "bypass",
+            "two nozzle",
+            "separate nozzle",
+            "common nozzle"
+          ],
+          "followUp": "Is the core the only stream that makes thrust?",
+          "missing": "the bypass air's thrust"
+        }
+      ],
+      "til": "The nozzle turns leftover exhaust energy into thrust, and the bypass air adds more thrust.",
+      "explainer": [
+        "Gas leaves the turbine with energy left over.",
+        "The core nozzle narrows and speeds the gas up.",
+        "Bypass air leaves through its own nozzle too.",
+        "Fast air out the back pushes the aircraft forward."
+      ],
+      "revise": {
+        "push": "Make the nozzle opening much smaller",
+        "options": [
+          "Pressure builds up behind it and the engine works harder",
+          "Thrust doubles for free",
+          "The fan speeds up"
+        ],
+        "answer": 0,
+        "why": "A smaller nozzle raises pressure behind it, so the turbine gets less pressure drop and the compressor moves toward surge."
+      },
+      "links": [
+        {
+          "title": "Propelling nozzle",
+          "url": "https://en.wikipedia.org/wiki/Propelling_nozzle",
+          "summary": "Wikipedia on how a jet nozzle speeds up exhaust to make thrust."
+        },
+        {
+          "title": "Thrust",
+          "url": "https://en.wikipedia.org/wiki/Thrust",
+          "summary": "Wikipedia on thrust as the reaction to pushing mass backwards."
+        },
+        {
+          "title": "Nozzle Design",
+          "url": "https://www.grc.nasa.gov/www/k-12/airplane/nozzle.html",
+          "summary": "NASA Glenn page on nozzle shape and exit velocity."
+        }
+      ],
+      "misconceptions": [
+        {
+          "id": "burns",
+          "phrases": [
+            "nozzle burns",
+            "nozzle adds fuel",
+            "nozzle adds energy",
+            "burns fuel in the nozzle"
+          ],
+          "text": "You said the nozzle adds energy, but it adds none. It only shapes the gas so it leaves fast.",
+          "recheck": "If the nozzle adds no energy, how does it make the gas push the engine forward?"
+        }
+      ]
+    }
+  ]
+}

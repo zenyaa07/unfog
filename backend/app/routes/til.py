@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from app import prepared
 from app.llm import complete_json
 from app.prompts import til_prompt
 
@@ -63,6 +64,13 @@ def rules_lines(req: TilRequest) -> list[Line]:
     return [Line(text=clip(f"{p.label}: {p.sourceText}"), sourceId=p.sourceId) for p in req.greenPieces[:MAX_LINES]]
 
 
+def prepared_lines(req: TilRequest) -> list[Line]:
+    parts = [(prepared.part_for(p.label, p.sourceText), p) for p in req.greenPieces]
+    if not all(part for part, _ in parts):
+        return []
+    return [Line(text=clip(part["til"]), sourceId=p.sourceId) for part, p in parts[:MAX_LINES]]
+
+
 def traced_lines(req: TilRequest, card: LlmCard) -> list[Line]:
     known = {p.sourceId for p in req.greenPieces}
     goal_ids = {g.id for g in req.goals}
@@ -80,6 +88,8 @@ async def til(req: TilRequest) -> TilResponse:
         return TilResponse(lines=[], stillRed=req.redPieces, provider="rules")
     card, provider = await complete_json(til_prompt(req), LlmCard, lambda: LlmCard(lines=[]))
     lines = traced_lines(req, card)
+    if not lines and (packed := prepared_lines(req)):
+        lines, provider = packed, prepared.PROVIDER
     if not lines:
         lines, provider = rules_lines(req), "rules"
     return TilResponse(lines=lines, stillRed=req.redPieces, provider=provider)

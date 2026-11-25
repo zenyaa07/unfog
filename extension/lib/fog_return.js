@@ -1,4 +1,5 @@
 import { sourceFor } from "./source_link.js";
+import { PARTS, partFor } from "./engine_parts.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const CLEAR_MS = DAY;
@@ -26,4 +27,23 @@ export function recallSteps(piece, session) {
   const audioKey = piece.evidence?.findLast((e) => e.audioKey)?.audioKey ?? null;
   const sentence = sourceFor(session, piece.id)?.text ?? null;
   return { audioKey, sentence };
+}
+
+export const WEEK_DAYS = 7;
+
+// Same curve as AR, with "now" moved forward by `day`; a part counts as cleared when its latest green piece was.
+export function weekFog(session, day, now = Date.now()) {
+  const out = new Map(PARTS.map((p) => [p, 1]));
+  const cleared = new Map();
+  for (const piece of session.pieces) {
+    const part = partFor(piece.label);
+    const at = piece.state === "green" ? lastClearedAt(session, piece.id) : null;
+    if (part && at != null && at > (cleared.get(part) ?? -Infinity)) cleared.set(part, at);
+  }
+  for (const [part, at] of cleared) out.set(part, returnedFog(at, now + day * DAY));
+  return out;
+}
+
+export function weekDayAt(elapsedMs, totalMs, days = WEEK_DAYS) {
+  return days * Math.min(1, Math.max(0, elapsedMs / totalMs));
 }

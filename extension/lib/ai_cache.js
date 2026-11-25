@@ -17,7 +17,7 @@ export function cacheKey(path, body) {
 export function createCache(store) {
   return {
     async mode() {
-      const m = await store.get("demoMode");
+      const m = await store.get("sampleMode");
       return MODES.includes(m) ? m : "off";
     },
     async lookup(key) {

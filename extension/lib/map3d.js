@@ -573,6 +573,7 @@ export function createMap(canvas, opts = {}) {
     edgeMat.dispose();
     faintGeo.dispose();
     faintMat.dispose();
+    renderer.forceContextLoss();
     renderer.dispose();
     overlay.remove();
   }

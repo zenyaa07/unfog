@@ -34,6 +34,8 @@ def tutor_prompt(
     transcript: str | None = None,
     previous_answers: list[str] | None = None,
     follow_up_question: str = "",
+    related: list[tuple[str, str]] | None = None,
+    question: str = "",
 ) -> str:
     earlier = "".join(f'Earlier answer {i}: "{a}"\n' for i, a in enumerate(previous_answers or [], 1))
     if follow_up_question:
@@ -45,18 +47,41 @@ def tutor_prompt(
         if transcript
         else "Listen to the student's audio."
     )
+    if related:
+        linked = "".join(f'Related sentence about {label}: "{text}"\n' for label, text in related)
+        asked = f'The question asked: "{question}"\n' if question else ""
+        rule = (
+            'Say "understood" only if the answer correctly connects facts from at least two of '
+            "these sentences (this idea's sentence and a related one), in the student's own words. "
+            "Do not expect anything the sentences do not say. Rewording one sentence alone is "
+            '"partly". Wrong or empty is "not_yet". If the verdict is not understood, name the one '
+            "missing link and ask one follow-up question about it.\n"
+        )
+    else:
+        linked = asked = ""
+        rule = (
+            'Say "understood" only if the explanation covers every part of what the source '
+            "sentence says about this idea, in the student's own words. Repeating the sentence "
+            'without showing why it holds is "partly". Wrong or empty is "not_yet". If the verdict '
+            "is not understood, name the one missing part and ask one follow-up question about it.\n"
+        )
     return (
         "You are a tutor checking a student's spoken explanation.\n"
         f"The idea they are explaining: {piece_label}\n"
         f'Source sentence the student read: "{source_sentence}"\n'
-        f"{earlier}{heard}\n"
-        'Say "understood" only if the explanation covers every part of what the source '
-        "sentence says about this idea, in the student's own words. Repeating the sentence "
-        'without showing why it holds is "partly". Wrong or empty is "not_yet". If the verdict '
-        "is not understood, name the one missing part and ask one follow-up question about it.\n"
+        f"{linked}{asked}{earlier}{heard}\n"
+        f"{rule}"
+        "If the student states a wrong idea (not just a gap), set misconception to one short plain "
+        'sentence naming it against the right idea, for example: "You said temperature, but the '
+        "compressor's main job is raising pressure.\" The verdict then cannot be understood, and "
+        "follow_up_question must be a different question that rechecks the right idea, not the "
+        "earlier question again. Otherwise misconception is an empty string.\n"
+        "Set highlights to at most 6 phrases of 2 to 8 words copied exactly from the transcript: "
+        'kind "right" for correct cause-and-effect phrases, kind "wrong" for the misconception phrase.\n'
         "Return JSON only:\n"
         '{"transcript": str, "verdict": "understood" | "partly" | "not_yet", '
-        '"missing_piece": str, "hesitation_noticed": str, "follow_up_question": str}'
+        '"missing_piece": str, "hesitation_noticed": str, "follow_up_question": str, '
+        '"misconception": str, "highlights": [{"text": str, "kind": "right" | "wrong"}]}'
     )
 
 
@@ -120,4 +145,18 @@ def goals_prompt(brief: str) -> str:
         "not add requirements that are not in it.\n"
         "Return JSON only:\n"
         '{"goals": [{"text": str}, {"text": str}, {"text": str}]}'
+    )
+
+
+def connect_question_prompt(piece_label: str, source_sentence: str, related: list[tuple[str, str]]) -> str:
+    linked = "".join(f'- {label}: "{text}"\n' for label, text in related)
+    return (
+        "A student is reading a research paper. Write one question that checks they understand "
+        f"how {piece_label} works with the parts around it.\n"
+        f'Sentence about {piece_label}: "{source_sentence}"\n'
+        f"Sentences about related parts:\n{linked}"
+        "The question must need facts from this idea's sentence and at least one related sentence "
+        "to answer. It must be answerable from these sentences alone, with no outside knowledge. "
+        "Plain English, at most 200 characters.\n"
+        'Reply as JSON: {"question": "..."}'
     )

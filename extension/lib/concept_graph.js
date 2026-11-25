@@ -1,23 +1,64 @@
-// Quotes are copied word for word from Nakamoto, "Bitcoin: A Peer-to-Peer Electronic Cash System" (2008).
-export const PAPER = "Nakamoto, Bitcoin whitepaper (2008)";
+// Quotes are copied word for word from the paper, which is licensed CC BY 4.0 on arXiv.
+export const PAPER = {
+  title: "ReAct: Synergizing Reasoning and Acting in Language Models",
+  cite: "Yao et al., ICLR 2023",
+  url: "https://arxiv.org/abs/2210.03629",
+  license: "CC BY 4.0",
+};
 
+export const TERM = { id: "react", name: "ReAct", meaning: "Reason and act in turns" };
+
+// Each quote becomes one small source dot around its idea.
 export const NODES = [
-  { id: "block", name: "Block", meaning: "A bundle of new transactions", quote: "Each node collects new transactions into a block.", section: 5 },
-  { id: "hash", name: "Hash", meaning: "A fingerprint of the block's data", quote: "A timestamp server works by taking a hash of a block of items to be timestamped", section: 3 },
-  { id: "chain", name: "Chain link", meaning: "Each block carries the previous block's hash", quote: "Each timestamp includes the previous timestamp in its hash, forming a chain", section: 3 },
-  { id: "pow", name: "Proof of work", meaning: "Costly work that makes old blocks hard to change", quote: "the block cannot be changed without redoing the work.", section: 4 },
-  { id: "miners", name: "Miners", meaning: "Nodes that build on the longest chain", quote: "Nodes always consider the longest chain to be the correct one and will keep working on extending it.", section: 5 },
-  { id: "double", name: "Double-spend", meaning: "Spending the same coin twice, which the chain prevents", quote: "the payee can't verify that one of the owners did not double-spend the coin.", section: 2 },
+  {
+    id: "thought", name: "Thought", meaning: "The model reasons in words, nothing changes outside",
+    quotes: [
+      { text: "a thought or a reasoning trace, does not affect the external environment, thus leading to no observation feedback.", section: "2" },
+      { text: "thoughts only need to appear sparsely in the most relevant positions of a trajectory", section: "2" },
+    ],
+  },
+  {
+    id: "action", name: "Action", meaning: "A step that reaches the outside world",
+    quotes: [
+      { text: "actions allow it to interface with and gather additional information from external sources such as knowledge bases or environments.", section: "Abstract" },
+      { text: "ReAct outperforms vanilla action generation models while being competitive with chain-of-thought reasoning", section: "1" },
+    ],
+  },
+  {
+    id: "observation", name: "Observation", meaning: "What comes back after an action",
+    quotes: [{ text: "extracting important parts from observations", section: "2" }],
+  },
+  {
+    id: "tool", name: "Tool", meaning: "An outside source the agent can query",
+    quotes: [
+      { text: "by interacting with a Wikipedia API, ReAct is able to retrieve information to support reasoning", section: "3" },
+      { text: "interacting with a simple Wikipedia API", section: "Abstract" },
+    ],
+  },
+  {
+    id: "hallucination", name: "Hallucination", meaning: "Made-up facts when reasoning is not grounded",
+    quotes: [
+      { text: "This can lead to issues like fact hallucination and error propagation over the reasoning process", section: "1" },
+      { text: "ReAct overcomes prevalent issues of hallucination and error propagation in chain-of-thought reasoning", section: "Abstract" },
+      { text: "keep producing hallucinating actions.", section: "2" },
+    ],
+  },
+  {
+    id: "trajectory", name: "Trajectory", meaning: "The full record of thought, action, observation steps",
+    quotes: [
+      { text: "the task-solving trajectory consists of multiple thought-action-observation steps.", section: "2" },
+      { text: "Each in-context example is a human trajectory of actions, thoughts, and environment observations to solve a task instance", section: "2" },
+    ],
+  },
 ];
 
 export const EDGES = [
-  ["block", "hash"],
-  ["hash", "chain"],
-  ["chain", "pow"],
-  ["pow", "miners"],
-  ["miners", "block"],
-  ["chain", "double"],
-  ["pow", "double"],
+  ["thought", "action"],
+  ["action", "observation"],
+  ["observation", "thought"],
+  ["action", "tool"],
+  ["tool", "hallucination"],
+  ["trajectory", "thought"],
 ];
 
 export const nextStep = (step, action) => (action === "select" ? 0 : action === "next" ? (step + 1) % NODES.length : step);

@@ -189,3 +189,26 @@ test("renderTil groups lines under numbered goal headings and Other notes", () =
   assert.ok(buttons.includes("Start writing"));
   delete globalThis.document;
 });
+
+test("noteSections splits green into explained and yellow into paper, red left out", async () => {
+  const { noteSections } = await import("../lib/til.js");
+  const s = noteSections(session);
+  assert.deepEqual(s.explained, [
+    { label: "Hash chaining", transcript: "each block holds the last hash", sourceText: session.sources[0].text, url: "https://example.com/a" },
+    { label: "Mining", transcript: "miners race", sourceText: session.sources[1].text, url: "https://docs.test/b" },
+  ]);
+  assert.deepEqual(s.paper, [{ label: "Consensus", sourceText: session.sources[1].text, url: "https://docs.test/b" }]);
+});
+
+test("noteSections drops non-http urls and yellow pieces without a source", async () => {
+  const { noteSections } = await import("../lib/til.js");
+  const s = noteSections({
+    question: "q",
+    sources: [{ id: "s1", text: "A.", url: "javascript:alert(1)" }],
+    pieces: [
+      { label: "X", state: "yellow", evidence: [{ sourceId: "s1" }] },
+      { label: "Y", state: "yellow", evidence: [] },
+    ],
+  });
+  assert.deepEqual(s.paper, [{ label: "X", sourceText: "A.", url: "" }]);
+});

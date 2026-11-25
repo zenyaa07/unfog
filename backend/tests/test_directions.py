@@ -50,7 +50,7 @@ def test_directions_wikipedia_fallback_without_key(monkeypatch):
     ds = res.json()["directions"]
     assert len(ds) == 3
     assert all(d["url"].startswith("https://en.wikipedia.org/w/index.php?search=") for d in ds)
-    assert all(d["title"].startswith("Search: ") for d in ds)
+    assert all(d["title"].startswith("Wikipedia: ") for d in ds)
     assert any(d["targetPieceId"] == "p2" for d in ds)
 
 
@@ -60,8 +60,16 @@ def test_directions_per_kind_fallback_on_error(monkeypatch):
     respx.post(TAVILY).mock(side_effect=[ok(1), httpx.Response(500), ok(3)])
     ds = client.post("/directions", json=BODY).json()["directions"]
     assert ds[0]["url"] == "https://ex.com/1"
-    assert ds[1]["title"].startswith("Search: ")
+    assert ds[1]["title"].startswith("Wikipedia: ")
     assert ds[2]["url"] == "https://ex.com/3"
+
+
+def test_fallback_opens_wikipedia_article_for_clean_term(monkeypatch):
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    pieces = [{"id": "p1", "label": "What is diffuser?", "question": "What is diffuser, in your own words?"}]
+    ds = client.post("/directions", json={"question": "Explain a turbofan", "pieces": pieces}).json()["directions"]
+    assert all(d["url"] == "https://en.wikipedia.org/w/index.php?search=diffuser&go=Go" for d in ds)
+    assert all(d["title"] == "Wikipedia: diffuser" for d in ds)
 
 
 def test_directions_unknown_reddest_falls_back_to_first_piece(monkeypatch):

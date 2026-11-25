@@ -3,6 +3,7 @@ import re
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from app import prepared
 from app.llm import complete_json
 from app.prompts import goals_prompt
 
@@ -62,6 +63,9 @@ async def goals(req: GoalsRequest) -> GoalsResponse:
         goals_prompt(req.brief), LlmGoals, lambda: LlmGoals(goals=[])
     )
     if len(card.goals) != GOAL_COUNT:
+        pack = prepared.find_pack(req.brief)
+        if pack and len(pack.get("goals", [])) == GOAL_COUNT:
+            return GoalsResponse(goals=[Goal(id=IDS[i], text=t) for i, t in enumerate(pack["goals"])], provider=prepared.PROVIDER)
         return GoalsResponse(goals=rules_goals(req.brief), provider="rules")
     return GoalsResponse(
         goals=[Goal(id=IDS[i], text=clip(g.text)) for i, g in enumerate(card.goals)],

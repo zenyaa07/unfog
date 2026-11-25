@@ -127,6 +127,11 @@ h2 { margin: 0; font-size: 24px; font-weight: 600; }
   padding: 2px var(--gap-sm); border-radius: var(--radius); border: 1px solid var(--edge); background: var(--glass);
 }
 .til-chip:hover, .til-chip:focus-visible { color: var(--text); background: var(--glass-strong); }
+.til-notes { display: grid; gap: var(--gap-sm); margin-top: var(--gap); }
+.til-note-label { font-size: 14px; font-weight: 500; }
+.til-source { font-size: 14px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.til-label-green { color: var(--ok); }
+.til-label-yellow { color: var(--warn); }
 .til-still { display: grid; gap: var(--gap-sm); }
 .til-label { margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .til-dot-row { margin: 0; display: flex; align-items: center; gap: var(--gap-sm); font-size: 14px; }

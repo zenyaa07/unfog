@@ -3,7 +3,7 @@ import { layoutPositions } from "./lib/layout.js";
 import { buildPath, replaySnapshots, TOTAL_MS } from "./lib/camera_path.js";
 import { rulesCard, renderTil } from "./lib/til.js";
 import { sourceFor, renderSourceCard } from "./lib/source_link.js";
-import { loadDemoBundle } from "./demo_session.js";
+import { loadSampleBundle } from "./sample_session.js";
 
 const $ = (id) => document.getElementById(id);
 const questionEl = $("question");
@@ -174,7 +174,7 @@ async function play(session, map, clips) {
   playBtn.disabled = false;
 }
 
-const result = await loadDemoBundle();
+const result = await loadSampleBundle();
 if (result.missing || result.error) {
   questionEl.textContent = "Unfog";
   empty.hidden = false;

@@ -1,4 +1,7 @@
-const BASE = chrome.runtime.getURL("vendor/mediapipe/");
+// The web build has no chrome.runtime, and lib/ sits next to vendor/ there.
+const BASE = globalThis.chrome?.runtime?.getURL
+  ? chrome.runtime.getURL("vendor/mediapipe/")
+  : new URL("../vendor/mediapipe/", import.meta.url).href;
 const FRAME_MS = 1000 / 15;
 
 let landmarkerPromise = null;
@@ -13,7 +16,7 @@ async function loadLandmarker() {
   });
 }
 
-export function startHandTracker(video, onFrame, onError = () => {}) {
+export function startHandTracker(video, onFrame, onError = () => {}, { frameMs = FRAME_MS } = {}) {
   let stopped = false;
   let stream = null;
   let timer = 0;
@@ -29,7 +32,7 @@ export function startHandTracker(video, onFrame, onError = () => {}) {
     landmarkerPromise ??= loadLandmarker();
     const landmarker = await landmarkerPromise;
     if (stopped) return;
-    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: "user" } });
     if (stopped) return stop();
     video.srcObject = stream;
     await video.play();
@@ -37,7 +40,7 @@ export function startHandTracker(video, onFrame, onError = () => {}) {
       if (stopped) return;
       const result = landmarker.detectForVideo(video, performance.now());
       onFrame(result.landmarks?.[0] ?? null);
-      timer = setTimeout(tick, FRAME_MS);
+      timer = setTimeout(tick, frameMs);
     };
     tick();
   })().catch((err) => {

@@ -109,7 +109,7 @@ test("restore_from_json", () => {
   setState(s, "p1", "yellow", { sourceId: "s1" });
   const wire = JSON.parse(JSON.stringify(toJSON(s)));
   assert.deepEqual(Object.keys(wire).sort(), [
-    "branches", "events", "goals", "id", "layout", "pieces", "question", "sources", "startedAt",
+    "branches", "events", "goals", "id", "layout", "links", "pieces", "question", "sources", "startedAt",
   ]);
   const r = fromJSON(wire);
   assert.deepEqual(toJSON(r), wire);

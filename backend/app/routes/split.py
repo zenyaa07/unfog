@@ -4,6 +4,7 @@ import re
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from app import prepared
 from app.llm import complete_json
 from app.prompts import split_prompt
 
@@ -110,6 +111,12 @@ async def split(req: SplitRequest) -> SplitResponse:
         LlmSplit,
         lambda: rules_split(req.term, req.context),
     )
+    pack = prepared.find_pack(req.term, req.context, req.question) if provider == "rules" else None
+    if pack:
+        trace += [f"Recognised {pack['paper'].split(':')[0]}", f"Split into the {len(pack['parts'])} main parts of the engine"]
+        pieces = [Piece(id=prepared.piece_id(p), label=p["label"], question=p["question"]) for p in pack["parts"]]
+        trace.append(f"Kept {len(pieces)} pieces")
+        return SplitResponse(pieces=pieces, trace=trace, provider=prepared.PROVIDER)
     if provider == "rules":
         trace.append("AI models unavailable, used local rules")
     elif provider == "groq":

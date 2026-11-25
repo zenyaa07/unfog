@@ -39,3 +39,4 @@ h1 { margin: 0; font-weight: 600; font-size: 1.5rem; }
 .graph-label q { margin-top: 4px; font-style: italic; color: var(--text); }
 .graph-label cite { font-style: normal; font-size: 0.65rem; }
 .graph-label.is-focus { border-color: rgba(111, 183, 255, 0.7); }
+.graph-label.is-term { width: auto; text-align: center; }

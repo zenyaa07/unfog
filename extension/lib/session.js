@@ -1,3 +1,5 @@
+import { LINKS } from "./engine_parts.js";
+
 const clocks = new WeakMap();
 
 function log(s, type, payload) {
@@ -21,6 +23,7 @@ export function createSession(question, now = Date.now, goals = []) {
     sources: [],
     events: [],
     layout: {},
+    links: [],
   };
   clocks.set(s, now);
   return s;
@@ -67,6 +70,15 @@ export function setState(s, pieceId, to, evidence = {}) {
   log(s, "state_changed", { pieceId, from, to, evidence });
 }
 
+export function explainLinks(s, keys, evidence = {}) {
+  s.links ??= [];
+  for (const key of keys) {
+    if (!LINKS.includes(key) || s.links.includes(key)) continue;
+    s.links.push(key);
+    log(s, "link_explained", { key, ...evidence });
+  }
+}
+
 export function reddest(s) {
   return s.pieces.find((p) => p.state === "red")?.id ?? null;
 }
@@ -79,6 +91,7 @@ export function fromJSON(obj, now = Date.now) {
   const s = JSON.parse(JSON.stringify(obj));
   s.goals ??= [];
   s.layout ??= {};
+  s.links ??= [];
   clocks.set(s, now);
   return s;
 }

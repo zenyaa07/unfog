@@ -8,7 +8,11 @@ export async function micStatus() {
   }
 }
 
-export async function record({ onAutoStop } = {}) {
+export function joinResults(results) {
+  return Array.from(results, (r) => r[0].transcript.trim()).filter(Boolean).join(" ");
+}
+
+export async function record({ onAutoStop, onInterim } = {}) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
   let recorder;
@@ -33,11 +37,12 @@ export async function record({ onAutoStop } = {}) {
   if (Speech) {
     speech = new Speech();
     speech.continuous = true;
-    speech.interimResults = false;
+    speech.interimResults = true;
     speech.onresult = (e) => {
-      transcript = Array.from(e.results, (r) => r[0].transcript).join(" ").trim();
+      transcript = joinResults(e.results);
+      onInterim?.(transcript);
     };
-    speech.onerror = () => {};
+    speech.onerror = (e) => console.warn("[unfog] speech error:", e.error);
     try {
       speech.start();
     } catch {

@@ -37,11 +37,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const clip = (text, n) => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
 
 async function loadSession() {
-  if (new URLSearchParams(location.search).get("demo") === "1") {
-    const res = await fetch("./demo_session.json").catch(() => null);
-    if (!res?.ok) return { error: "The demo session isn't available right now." };
+  if (new URLSearchParams(location.search).get("sample") === "1") {
+    const res = await fetch("./sample_session.json").catch(() => null);
+    if (!res?.ok) return { error: "The sample session isn't available right now." };
     const session = await res.json().catch(() => null);
-    return session ? { session } : { error: "The demo session couldn't be read." };
+    return session ? { session } : { error: "The sample session couldn't be read." };
   }
   const stored = await globalThis.chrome?.storage?.local.get("lastSession").catch(() => null);
   if (!stored?.lastSession) return { error: "No session to replay yet. Press End in the Unfog panel to see it here." };

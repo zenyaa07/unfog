@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 function setup(mode, cache = {}) {
-  const data = { demoMode: mode, aiCache: cache };
+  const data = { sampleMode: mode, aiCache: cache };
   globalThis.chrome = { storage: { local: {
     get: async (k) => ({ [k]: data[k] }),
     set: async (o) => Object.assign(data, o),
