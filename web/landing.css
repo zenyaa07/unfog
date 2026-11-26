@@ -1,0 +1,37 @@
+@font-face { font-family: "Inter"; font-weight: 300 600; src: url("./fonts/Inter.woff2") format("woff2"); }
+
+:root {
+  --bg-top: #1B2340;
+  --bg: #070A16;
+  --text: #F3ECE3;
+  --muted: rgba(220, 230, 255, 0.65);
+  --edge: rgba(255, 255, 255, 0.14);
+  --edge-hover: rgba(255, 255, 255, 0.4);
+  --gold: #D9A441;
+  --green: #4FD08A;
+  --radius-lg: 20px;
+  --gap: 16px;
+  --gap-lg: 32px;
+  --page-w: 1080px;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: "Inter", system-ui, sans-serif; color: var(--text); background: radial-gradient(ellipse at top, var(--bg-top), var(--bg)) fixed; }
+.landing { max-width: var(--page-w); margin: 0 auto; padding: var(--gap-lg) var(--gap); display: grid; gap: var(--gap-lg); }
+.brand { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 6px 0 0; font-size: clamp(28px, 4vw, 40px); font-weight: 600; }
+.cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--gap); }
+.case { display: grid; gap: 12px; align-content: start; }
+.case-open { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-lg); border: 1px solid var(--edge); color: inherit; text-decoration: none; transition: border-color 200ms ease, transform 200ms ease; }
+.case-open:hover, .case-open:focus-visible { border-color: var(--edge-hover); transform: translateY(-2px); outline: none; }
+.case-open canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.case-open::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgba(7, 10, 22, 0.9)); pointer-events: none; }
+.case-open h2 { position: absolute; z-index: 1; left: 20px; right: 20px; bottom: 18px; margin: 0; font-size: clamp(18px, 2.2vw, 22px); font-weight: 600; line-height: 1.3; }
+.tag { position: absolute; z-index: 1; top: 16px; left: 16px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; background: rgba(7, 10, 22, 0.55); border: 1px solid var(--edge); }
+.case:first-child .tag { color: var(--gold); }
+.case:last-child .tag { color: var(--green); }
+.case-links { display: flex; gap: var(--gap); padding: 0 4px; }
+.case-links a { color: var(--muted); font-size: 14px; text-decoration: none; }
+.case-links a:hover { color: var(--text); }
+.case-links a[target]::after { content: " \2197"; }
+.gestures { margin: 0; color: var(--muted); font-size: 14px; }

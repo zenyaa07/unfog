@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "web" / "dist"
 SHARED = ["lib", "vendor", "fonts"]
-OWN = ["index.html", "jet-engine.html", "style.css", "sample.js", "sample_session.js", "sample_session.json", "ar.html", "ar.js", "ar.css", "graph.html", "graph.js"]
+OWN = ["index.html", "landing.css", "landing.js", "jet-engine.html", "style.css", "sample.js", "sample_session.js", "sample_session.json", "ar.html", "ar.js", "ar.css", "graph.html", "graph.js"]
 
 
 def build() -> Path:

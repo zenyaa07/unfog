@@ -4,26 +4,40 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Unfog</title>
-  <meta name="description" content="Unfog turns a research paper into a map you clear by explaining it out loud. Two prepared cases to explore.">
-  <link rel="stylesheet" href="style.css">
+  <meta name="description" content="Unfog turns a research paper into a 3D map you clear by explaining it. Two prepared cases to explore.">
+  <link rel="stylesheet" href="landing.css">
 </head>
 <body>
-  <main class="page">
-    <header class="head">
-      <p class="eyebrow">Unfog</p>
+  <main class="landing">
+    <header>
+      <p class="brand">Unfog</p>
       <h1>Pick a case</h1>
     </header>
-    <section class="glass card">
-      <h2>How does a turbofan engine produce thrust?</h2>
-      <a class="btn" href="ar.html">Open the 3D engine</a>
-      <a class="btn" href="jet-engine.html">Watch the session</a>
-      <a class="btn" href="https://www.mdpi.com/2226-4310/13/1/27" target="_blank" rel="noopener">Open the paper</a>
-    </section>
-    <section class="glass card">
-      <h2>How do ReAct agents reason and act?</h2>
-      <a class="btn" href="graph.html">Open the graph</a>
-      <a class="btn" href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noopener">Open the paper</a>
-    </section>
+    <div class="cases">
+      <article class="case">
+        <a class="case-open" href="ar.html">
+          <canvas id="engine-preview" aria-hidden="true"></canvas>
+          <span class="tag">Machine</span>
+          <h2>How does a turbofan engine produce thrust?</h2>
+        </a>
+        <nav class="case-links">
+          <a href="jet-engine.html">Watch the session</a>
+          <a href="https://www.mdpi.com/2226-4310/13/1/27" target="_blank" rel="noopener">Paper</a>
+        </nav>
+      </article>
+      <article class="case">
+        <a class="case-open" href="graph.html">
+          <canvas id="graph-preview" aria-hidden="true"></canvas>
+          <span class="tag">Idea</span>
+          <h2>How do ReAct agents reason and act?</h2>
+        </a>
+        <nav class="case-links">
+          <a href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noopener">Paper</a>
+        </nav>
+      </article>
+    </div>
+    <p class="gestures">Webcam gestures inside: one finger picks, peace sign steps, open hand spreads, fist gathers.</p>
   </main>
+  <script type="module" src="landing.js"></script>
 </body>
 </html>
