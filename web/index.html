@@ -4,54 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Unfog</title>
-  <meta name="description" content="A read-only replay of a real Unfog study session: the 3D map, the replay and the Research Notes card.">
+  <meta name="description" content="Unfog turns a research paper into a map you clear by explaining it out loud. Two prepared cases to explore.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="page">
     <header class="head">
       <p class="eyebrow">Unfog</p>
-      <h1 id="question">Loading</h1>
-      <p id="banner" class="banner" hidden>Your session</p>
-      <a id="ar-link" class="btn" href="ar.html" hidden>View on your desk (AR)</a>
+      <h1>Pick a case</h1>
     </header>
-
-    <section id="empty" class="glass card" hidden>
-      <h2>No session yet</h2>
-      <p id="empty-text" class="muted">No session has been added to this site yet.</p>
+    <section class="glass card">
+      <h2>How does a turbofan engine produce thrust?</h2>
+      <p class="muted">A machine, as a 3D engine and a session replay.</p>
+      <a class="btn" href="jet-engine.html">Open the jet engine</a>
+      <a class="btn" href="https://www.mdpi.com/2226-4310/13/1/27" target="_blank" rel="noopener">Open the paper</a>
     </section>
-
-    <div id="content" hidden>
-      <section class="map-wrap glass" aria-label="3D map of the session">
-        <canvas id="map"></canvas>
-        <p id="fog-meter" class="glass fog-meter" hidden>Fog cleared <span id="fog-value">0</span>%</p>
-        <section id="source-card" class="glass card source-card" aria-label="Source sentence" hidden></section>
-      </section>
-
-      <section class="glass card controls">
-        <p id="caption" class="caption" aria-live="polite">Press play to watch the session unfold.</p>
-        <div class="bar" aria-hidden="true"><span id="progress-bar"></span></div>
-        <button id="play" class="btn" type="button">Play the session</button>
-        <p id="status" class="muted" aria-live="polite"></p>
-      </section>
-
-      <section class="glass card">
-        <h2>Pieces</h2>
-        <ul id="pieces" class="pieces"></ul>
-      </section>
-
-      <section class="glass card">
-        <h2>Research Notes</h2>
-        <div id="til-root"></div>
-      </section>
-    </div>
+    <section class="glass card">
+      <h2>How do ReAct agents reason and act?</h2>
+      <p class="muted">An idea, as a concept graph.</p>
+      <a class="btn" href="graph.html">Open the graph</a>
+      <a class="btn" href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noopener">Open the paper</a>
+    </section>
   </main>
-
-  <script type="module" src="sample.js"></script>
-  <script type="module">
-    navigator.xr?.isSessionSupported("immersive-ar").then((ok) => {
-      document.getElementById("ar-link").hidden = !ok;
-    }).catch(() => {});
-  </script>
 </body>
 </html>
