@@ -14,7 +14,7 @@ import { classifyHand, actionFor, createGestureFilter, approach } from "./lib/ge
 const HAND_MS = 1000 / 10;
 const SPREAD_PER_MS = 1 / 600;
 const EASE = 0.12;
-const RADIUS = 4.2;
+const RADIUS = 5.2;
 const GATHERED = 0.3;
 const FOCUS_SCALE = 1.5;
 const DOT = 0.09;
@@ -33,7 +33,7 @@ const fpsEl = $("fps");
 const fog = returnedFog(0, nowFor(location.search, 0));
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(1);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.append(renderer.domElement);
@@ -56,9 +56,10 @@ stage.scale.setScalar(1.6);
 stage.add(shadow(FLOOR_Y / 1.6 + 0.01), gridFloor(FLOOR_Y / 1.6));
 scene.add(stage);
 
-const composer = new EffectComposer(renderer);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
+composer.setPixelRatio(Math.min(devicePixelRatio, 2));
 composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.5, 0.2));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.4, 0.35));
 composer.addPass(new OutputPass());
 
 let seed = 7;
@@ -88,7 +89,7 @@ const halo = (color, size, opacity) => {
 const GOLD = new THREE.Color("#D9A441");
 const term = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.28, emissive: GOLD, emissiveIntensity: 0.12 }));
 term.scale.setScalar(SIZES.term * 1.6);
-term.add(halo(GOLD, 4.2, 0.35));
+term.add(halo(GOLD, 2.6, 0.3));
 graph.add(term);
 
 // Understood ideas are green; as days pass they slide back toward red like the fog map.
@@ -101,7 +102,7 @@ const driftDir = home.map((p, i) => p.clone().normalize().add(new THREE.Vector3(
 const nodes = NODES.map(() => {
   const mesh = new THREE.Mesh(sphere, matte(pieceColor));
   mesh.material.opacity = 1 - 0.4 * fog;
-  mesh.add(halo(pieceColor, 4.5, 0.55 * (1 - 0.5 * fog)));
+  mesh.add(halo(pieceColor, 2.6, 0.55 * (1 - 0.5 * fog)));
   graph.add(mesh);
   return mesh;
 });
@@ -128,7 +129,7 @@ const linkPos = segments(EDGES.length + NODES.length, 0x9fd8ff, 0.55 * (1 - 0.5 
 // Pulses run along each link, so the thought, action, observation loop reads as motion.
 const PULSES_PER_LINK = 3;
 const pulses = Array.from({ length: (EDGES.length + NODES.length) * PULSES_PER_LINK }, (_, k) => {
-  const s = halo(0xbfe6ff, 0.55, 0.9);
+  const s = halo(0xbfe6ff, 0.28, 0.9);
   s.userData = { link: Math.floor(k / PULSES_PER_LINK), phase: (k % PULSES_PER_LINK) / PULSES_PER_LINK };
   graph.add(s);
   return s;
@@ -287,8 +288,8 @@ function start() {
   overlay.hidden = false;
   fpsEl.hidden = !showFps;
   hint.hidden = !useHands;
-  camera.position.set(0, 2.2, 12);
-  camera.lookAt(0, -0.4, 0);
+  camera.position.set(0, 1.6, 9.5);
+  camera.lookAt(0, -0.2, 0);
   const raycaster = new THREE.Raycaster();
   let drag = null;
   addEventListener("pointerdown", (e) => {
