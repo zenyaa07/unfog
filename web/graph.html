@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Unfog recap: ReAct</title>
   <meta name="description" content="Your Unfog session on the ReAct paper as a concept graph.">
-  <link rel="stylesheet" href="ar.css?v=9">
+  <link rel="stylesheet" href="ar.css?v=10">
 </head>
 <body>
   <main class="start">
@@ -15,6 +15,12 @@
     <button id="enter" class="btn" type="button">Open the graph</button>
   </main>
   <div id="overlay" hidden>
+    <header class="topbar">
+      <a href="./">&larr; Cases</a>
+      <strong>How do ReAct agents reason and act?</strong>
+      <a href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noopener">Paper &#8599;</a>
+    </header>
+    <p id="seeing" class="seeing" hidden></p>
     <video id="hand-cam" muted playsinline hidden></video>
     <ul id="hint" class="hint" hidden>
       <li>One finger: first idea</li>
@@ -24,6 +30,6 @@
     </ul>
     <p id="fps" class="fps" hidden></p>
   </div>
-  <script type="module" src="graph.js?v=5"></script>
+  <script type="module" src="graph.js?v=6"></script>
 </body>
 </html>

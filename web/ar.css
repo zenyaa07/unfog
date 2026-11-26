@@ -43,3 +43,7 @@ h1 { margin: 0; font-weight: 600; font-size: 1.5rem; }
 .graph-label.is-compact { width: auto; white-space: nowrap; }
 .graph-label.is-compact q, .graph-label.is-compact cite { display: none; }
 .graph-label.is-focus { width: 260px; border-color: rgba(159, 216, 255, 0.6); }
+.topbar { position: absolute; bottom: var(--gutter); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--gap); padding: var(--gap-sm) var(--gap); background: var(--glass); border: 1px solid var(--edge); border-radius: 999px; pointer-events: auto; font-size: 0.85rem; white-space: nowrap; }
+.topbar a { color: var(--muted); text-decoration: none; }
+.topbar a:hover { color: var(--text); }
+.seeing { position: absolute; right: var(--gutter); bottom: calc(var(--gutter) * 2 + 150px); margin: 0; padding: 4px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--edge); font-size: 0.8rem; }

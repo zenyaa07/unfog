@@ -28,6 +28,8 @@ const overlay = $("overlay");
 const handCam = $("hand-cam");
 const hint = $("hint");
 const fpsEl = $("fps");
+const seeing = $("seeing");
+const GESTURE_NAMES = { point: "one finger", two: "peace sign", palm: "open hand", fist: "fist", pinch: "pinch", thumb: "thumbs up" };
 
 // The recap opens right after the session, so &days=N ages it like the engine recap does.
 const fog = returnedFog(0, nowFor(location.search, 0));
@@ -267,6 +269,7 @@ function frame(now) {
   const action = actionFor(hand.gesture);
   if (action !== lastAction) act(action);
   lastAction = action;
+  if (useHands) seeing.textContent = `Seeing: ${GESTURE_NAMES[hand.gesture] ?? "no hand"}`;
   if (!dragging) spin += dt * 0.00015 * (1 - spread);
   graph.rotation.y = spin + Math.sin(now * 0.0004) * 0.12 * spread;
   layout(dt, now);
@@ -288,8 +291,11 @@ function start() {
   overlay.hidden = false;
   fpsEl.hidden = !showFps;
   hint.hidden = !useHands;
+  seeing.hidden = !useHands;
+  // Start on the first idea so there is an obvious place to look.
+  choose(0);
   camera.position.set(0, 1.6, 9.5);
-  camera.lookAt(0, -0.2, 0);
+  camera.lookAt(0, 0.9, 0);
   const raycaster = new THREE.Raycaster();
   let drag = null;
   addEventListener("pointerdown", (e) => {
@@ -331,6 +337,7 @@ function start() {
       hand.gesture = gestureFilter(classifyHand(lm));
     }, (err) => {
       hint.hidden = true;
+      seeing.hidden = true;
       handCam.hidden = true;
       console.debug("[unfog]", "hand tracking off, keys still work", err);
     }, { frameMs: HAND_MS });
