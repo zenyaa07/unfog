@@ -40,3 +40,6 @@ h1 { margin: 0; font-weight: 600; font-size: 1.5rem; }
 .graph-label cite { font-style: normal; font-size: 0.65rem; }
 .graph-label.is-focus { border-color: rgba(111, 183, 255, 0.7); }
 .graph-label.is-term { width: auto; text-align: center; }
+.graph-label.is-compact { width: auto; white-space: nowrap; }
+.graph-label.is-compact q, .graph-label.is-compact cite { display: none; }
+.graph-label.is-focus { width: 260px; border-color: rgba(159, 216, 255, 0.6); }

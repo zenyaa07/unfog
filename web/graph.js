@@ -2,6 +2,12 @@ import * as THREE from "./vendor/three.module.js";
 import { COLORS, SIZES } from "./lib/map3d.js";
 import { TERM, NODES, EDGES, PAPER, nextStep } from "./lib/concept_graph.js";
 import { returnedFog, nowFor } from "./lib/fog_return.js";
+import { backdrop, gridFloor, shadow } from "./lib/engine_view.js";
+import { studioEnv } from "./lib/engine3d.js";
+import { EffectComposer } from "./vendor/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "./vendor/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "./vendor/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "./vendor/addons/postprocessing/OutputPass.js";
 import { startHandTracker } from "./lib/hand_tracker.js";
 import { classifyHand, actionFor, createGestureFilter, approach } from "./lib/gestures.js";
 
@@ -29,11 +35,13 @@ const fog = returnedFog(0, nowFor(location.search, 0));
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
-renderer.setClearColor(COLORS.space, 1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.append(renderer.domElement);
 
-// Same lights and matte spheres as the fog map in the extension panel.
+// Same studio light and backdrop as the 3D engine, so both cases look like one product.
 const scene = new THREE.Scene();
+scene.background = backdrop();
+scene.environment = studioEnv(THREE, renderer);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x303030, 1.4));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(5, 10, 7);
@@ -42,14 +50,45 @@ scene.add(sun);
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
 const graph = new THREE.Group();
 scene.add(graph);
+const FLOOR_Y = -3.4;
+const stage = new THREE.Group();
+stage.scale.setScalar(1.6);
+stage.add(shadow(FLOOR_Y / 1.6 + 0.01), gridFloor(FLOOR_Y / 1.6));
+scene.add(stage);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.5, 0.2));
+composer.addPass(new OutputPass());
 
 let seed = 7;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const sphere = new THREE.SphereGeometry(1, 32, 16);
-const matte = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, transparent: true });
+const matte = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.2, emissive: color, emissiveIntensity: 0.35, transparent: true });
 
-const term = new THREE.Mesh(sphere, matte(COLORS.term));
-term.scale.setScalar(SIZES.term);
+function glowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.25, "rgba(255,255,255,0.45)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const glow = glowTexture();
+const halo = (color, size, opacity) => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
+  s.scale.setScalar(size);
+  return s;
+};
+
+const GOLD = new THREE.Color("#D9A441");
+const term = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.28, emissive: GOLD, emissiveIntensity: 0.12 }));
+term.scale.setScalar(SIZES.term * 1.6);
+term.add(halo(GOLD, 4.2, 0.35));
 graph.add(term);
 
 // Understood ideas are green; as days pass they slide back toward red like the fog map.
@@ -62,6 +101,7 @@ const driftDir = home.map((p, i) => p.clone().normalize().add(new THREE.Vector3(
 const nodes = NODES.map(() => {
   const mesh = new THREE.Mesh(sphere, matte(pieceColor));
   mesh.material.opacity = 1 - 0.4 * fog;
+  mesh.add(halo(pieceColor, 4.5, 0.55 * (1 - 0.5 * fog)));
   graph.add(mesh);
   return mesh;
 });
@@ -83,7 +123,16 @@ const segments = (count, color, opacity) => {
   graph.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false })));
   return geo.attributes.position;
 };
-const linkPos = segments(EDGES.length + NODES.length, 0xe8707a, 0.45 * (1 - 0.5 * fog));
+const linkPos = segments(EDGES.length + NODES.length, 0x9fd8ff, 0.55 * (1 - 0.5 * fog));
+
+// Pulses run along each link, so the thought, action, observation loop reads as motion.
+const PULSES_PER_LINK = 3;
+const pulses = Array.from({ length: (EDGES.length + NODES.length) * PULSES_PER_LINK }, (_, k) => {
+  const s = halo(0xbfe6ff, 0.55, 0.9);
+  s.userData = { link: Math.floor(k / PULSES_PER_LINK), phase: (k % PULSES_PER_LINK) / PULSES_PER_LINK };
+  graph.add(s);
+  return s;
+});
 const dotPos = segments(dots.length, 0xc9ced6, 0.2);
 
 function puffTexture() {
@@ -103,7 +152,7 @@ function puffTexture() {
 // Mist thickens as the ideas fade, the same signal as the panel map.
 const puff = puffTexture();
 const mist = Array.from({ length: MIST_COUNT }, () => {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xb8bec8, transparent: true, depthWrite: false, opacity: 0.05 + 0.25 * fog }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0x6f86b8, transparent: true, depthWrite: false, opacity: 0.03 + 0.25 * fog }));
   s.scale.setScalar(3 + rand() * 4);
   s.position.set((rand() - 0.5) * 18, (rand() - 0.5) * 9, (rand() - 0.5) * 8);
   s.userData = { base: s.position.clone(), ph: rand() * Math.PI * 2, sp: 0.1 + rand() * 0.15 };
@@ -124,8 +173,8 @@ const labels = NODES.map((n) => {
   return card("", `<strong>${n.name}</strong><span>${n.meaning}</span><q>${q.text}</q><cite>${PAPER.cite}, ${q.section === "Abstract" ? "Abstract" : `§${q.section}`}</cite>`);
 });
 
-let spread = 0;
-let spreadTarget = 0;
+let spread = 0.6;
+let spreadTarget = 0.6;
 let selected = -1;
 let step = -1;
 let spin = 0;
@@ -176,6 +225,16 @@ function layout(dt, now) {
     linkPos.setXYZ(k * 2 + 1, ...m.position.toArray());
   });
   linkPos.needsUpdate = dotPos.needsUpdate = true;
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  for (const p of pulses) {
+    const { link, phase } = p.userData;
+    a.fromBufferAttribute(linkPos, link * 2);
+    b.fromBufferAttribute(linkPos, link * 2 + 1);
+    const f = (t * 0.35 + phase) % 1;
+    p.position.lerpVectors(a, b, f);
+    p.material.opacity = 0.9 * Math.sin(Math.PI * f) * (1 - 0.6 * fog);
+  }
   for (const m of mist) {
     const u = m.userData;
     m.position.set(u.base.x + Math.sin(t * u.sp + u.ph) * 0.6, u.base.y + Math.cos(t * u.sp * 0.8 + u.ph) * 0.3, u.base.z);
@@ -194,8 +253,9 @@ function placeLabels() {
   nodes.forEach((m, i) => {
     const p = screen(m);
     const el = labels[i];
-    el.style.opacity = i === selected ? 1 : Math.max(0, spread * 2 - 1) * (selected < 0 ? 1 : 0.35);
+    el.style.opacity = i === selected ? 1 : Math.max(0.25 + 0.75 * spread, 0) * (selected < 0 ? 1 : 0.45);
     el.classList.toggle("is-focus", i === selected);
+    el.classList.toggle("is-compact", i !== selected);
     el.style.transform = p.above ? `translate(-50%, -100%) translate(${p.x}px, ${p.y - 30}px)` : `translate(-50%, 0) translate(${p.x}px, ${p.y + 30}px)`;
   });
 }
@@ -210,7 +270,7 @@ function frame(now) {
   graph.rotation.y = spin + Math.sin(now * 0.0004) * 0.12 * spread;
   layout(dt, now);
   placeLabels();
-  renderer.render(scene, camera);
+  composer.render();
   if (showFps) {
     fps.frames++;
     if (now - fps.since >= 1000) {
@@ -227,8 +287,8 @@ function start() {
   overlay.hidden = false;
   fpsEl.hidden = !showFps;
   hint.hidden = !useHands;
-  camera.position.set(0, 1, 15);
-  camera.lookAt(0, 0, 0);
+  camera.position.set(0, 2.2, 12);
+  camera.lookAt(0, -0.4, 0);
   const raycaster = new THREE.Raycaster();
   let drag = null;
   addEventListener("pointerdown", (e) => {
@@ -260,6 +320,7 @@ function start() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+    composer.setSize(innerWidth, innerHeight);
   });
   if (useHands) {
     handCam.hidden = false;
