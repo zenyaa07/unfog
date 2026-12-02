@@ -1,5 +1,7 @@
 # Unfog
 
+![Unfog: Don't just read it. Prove it.](assets/unfog_cover.png)
+
 ## What it is
 
 Unfog is a Chrome extension and FastAPI backend for a first-year student researching a topic they don't know yet. You type your question, read normal web pages, and select the words that confuse you. Unfog splits each term into small pieces on a fog map: the pieces you have not explained yet stay foggy. It finds the sentence on the page that covers each piece. Press "I get it!" to open the voice check and explain the piece out loud. A piece clears and turns green only when the tutor judges your explanation as understood. At the end you get a 3D replay of the session and a Today I Learnt card where every line links to a sentence you actually read.
