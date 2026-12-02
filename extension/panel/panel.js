@@ -1,6 +1,7 @@
 import { placeNewPieces } from "../lib/place.js";
 import { createSession, addPieces, addSource, addBranch, setState, explainLinks, reddest, toJSON, fromJSON } from "../lib/session.js";
 import { post } from "../lib/api.js";
+import { UNFOG_WEB } from "../lib/config.js";
 import { createCache, chromeStore, nextMode } from "../lib/ai_cache.js";
 import { createMap } from "../lib/map3d.js";
 import { createEngineView } from "../lib/engine_view.js";
@@ -765,7 +766,17 @@ function showExplainers() {
   reviseBtn = target ? btn : null;
   if (target) btn.addEventListener("click", () => revise(target));
   li.append(btn);
-  explainerList.replaceChildren(li);
+  const recap = document.createElement("button");
+  recap.type = "button";
+  recap.className = "btn";
+  recap.textContent = "Rebuild it with your hands";
+  recap.addEventListener("click", () => {
+    const page = viewFor(session) === "engine" ? "ar.html" : "graph.html";
+    chrome.tabs.create({ url: `${UNFOG_WEB}/${page}` });
+  });
+  const recapLi = document.createElement("li");
+  recapLi.append(recap);
+  explainerList.replaceChildren(li, recapLi);
   setExplainerStatus(target ? "" : "No piece has a source sentence to revise yet.");
 }
 
